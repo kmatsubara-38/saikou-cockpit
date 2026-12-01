@@ -351,7 +351,7 @@ function shkLite4(d) {
   const t = [d.name, d.apply, d.plaud, d.sonota].map(x => String(x == null ? '' : x)).join('|') + (d.crm ? '|crm:' + d.crm : '');
   let h = 2166136261;
   for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
-  const o = { api: 'shokai', sfp: String(d.sfp || ''), type: d.type || '', sex: d.sex || '', flag: d.flag || '', skind: d.skind || '', h: d.h || h.toString(36), at: d.at || Date.now(), lite: 1 };
+  const o = { api: 'shokai', sfp: String(d.sfp || ''), type: d.type || '', sex: d.sex || '', flag: d.flag || '', wari: d.wari || '', h: d.h || h.toString(36), at: d.at || Date.now(), lite: 1 };
   if (d.rid) o.rid = String(d.rid);
   if (d.rebook === true) o.rebook = true;
   if (d.crm && /^[0-9a-f-]{32,36}$/i.test(String(d.crm))) o.crm = String(d.crm);   // 📱s85 ページIDだけ
@@ -1573,7 +1573,11 @@ function regBox(reg, opt) {
           if (saved) typeInput.value = saved.type;
           let flag = ({ '自然': 'shizen', 'スタッフ': 'staff', 'PJT': 'pjt' })[reg.kubun] || (['shizen', 'staff', 'pjt'].includes(reg.kubun) ? reg.kubun : '');
           if (saved) flag = saved.flag;
-          let skind = saved ? saved.skind : 'パートナー様割引';
+          /* 🏷s87（b201・2026-12-01）：分析シート登録の「割引の種類」＝SF 患者の割引の種類（PartnerDiscountType__c）の選択肢の値そのもの。
+           *   PC の CP_WARI_KINDS・エンジンの RV_WARI_KINDS と同じ値・同じ順（番人 v216 が3か所の一致を見る）。旧「スタッフ区分」（注意事項の3択）は撤去。
+           *   この登録フォームの中に置く（番人 v194／v203 はこの関数だけを切り出して走らせる） */
+          const WARI_KINDS = ['提携先紹介', '提携先紹介（患者が永年20％）', '提携先紹介（患者が永年15％）', '提携先紹介（患者が永年10％）', '提携先紹介（患者が永年5％）', 'パートナー割', 'アンバサダー', 'アンバサダー契約店舗スタッフ', 'ダリア社様'];
+          let wari = saved && WARI_KINDS.includes(saved.wari) ? saved.wari : '';   // 🏷s87 既定なし＝必ず選ぶ
           const heading = text => {
             const label = pnd('div', 'field-label', text);
             label.style.fontSize = '13px';
@@ -1602,15 +1606,16 @@ function regBox(reg, opt) {
             return group;
           };
           const kindWrap = pnd('div');
-          kindWrap.classList.toggle('hidden', flag !== 'staff');
+          kindWrap.classList.toggle('hidden', !flag);
           box.appendChild(heading('区分'));
           box.appendChild(chips([['shizen', '自然'], ['staff', 'スタッフ'], ['pjt', 'PJT']], flag, value => {
             flag = value;
-            kindWrap.classList.toggle('hidden', flag !== 'staff');
+            kindWrap.classList.toggle('hidden', !flag);
             crmShow();   // 📱s85 PJT のときだけ『CRMを選択』
           }));
-          kindWrap.appendChild(heading('スタッフ区分'));
-          kindWrap.appendChild(chips(['パートナー様割引', 'アンバサダー契約店舗スタッフ', 'アンバサダー'].map(value => [value, value]), skind, value => { skind = value; }));
+          kindWrap.appendChild(heading('割引の種類（SFへ書きます）'));
+          const wariGroup = chips(WARI_KINDS.map(value => [value, value]), wari, value => { wari = value; });
+          kindWrap.appendChild(wariGroup);
           box.appendChild(kindWrap);
           /* 📱s85（b198・2026-11-23）：PC b197 の『CRMを選択』をスマホにも（PJT のときだけ）。文言は PC と1字も違えない（番人 v203 が数える）。
            *   選ぶと送る中身に crm（ページID）が入り、サーバ（apiShokai）が受付文に「CRM選択：<ID>」の1行を足す。
@@ -1705,6 +1710,7 @@ function regBox(reg, opt) {
           const lockInputs = () => {
             if (locked) return;
             locked = Array.from(box.querySelectorAll('select, textarea, button, input[type="checkbox"]')).filter(item => item !== send)   // 🧹s86 受診アドバイザー対応ありも止める
+              .filter(item => !(item.parentNode === wariGroup && !WARI_KINDS.includes(pending && pending.wari ? pending.wari : wari)))   // 🏷s87（監査 minor-1）：s86 の控え（割引の種類なし）から開いたときは割引の種類だけ選べるまま（送る値が決まったら止める）
               .map(item => ({ item, disabled: item.disabled }));
             locked.forEach(({ item }) => { item.disabled = true; });
             crmLock = true; crmDraw();   // 📱s85 送っている間・控えの送り直しは CRM の選択も止める（送る値と画面を同じに）
@@ -1744,6 +1750,11 @@ function regBox(reg, opt) {
               result.textContent = '④⑤⑥の区分を1つ選んでください';
               return;
             }
+            if (!WARI_KINDS.includes(wari)) {   // 🏷s87
+              result.className = 'result ng';
+              result.textContent = '割引の種類を1つ選んでください（SFの「割引の種類」へ書きます）';
+              return;
+            }
             const type = typeInput.value;
             const plaud = plaudInput.value.trim();
             const sonota = sonotaInput.value.trim();
@@ -1751,7 +1762,7 @@ function regBox(reg, opt) {
             try {
               if (!pending) {
                 const rid = 'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
-                pending = { api:'shokai', name:reg.name, apply:reg.apply, type, sex, flag, skind, plaud, sonota, sfp:reg.sfp, rid, advNotion: !!advChk.checked };   // 🧹s86 ⑩
+                pending = { api:'shokai', name:reg.name, apply:reg.apply, type, sex, flag, wari, plaud, sonota, sfp:reg.sfp, rid, advNotion: !!advChk.checked };   // 🧹s86 ⑩
                 if (rebook) pending.rebook = true;
                 if (flag === 'pjt' && crm) pending.crm = crm;   // 📱s85『CRMを選択』（PJT のときだけ）
               } else if (pending.lite) {
@@ -1759,6 +1770,7 @@ function regBox(reg, opt) {
                 pending = Object.assign({}, pending, { name: reg.name, apply: reg.apply, plaud, sonota });
                 delete pending.lite; delete pending.h; delete pending.at;
               }
+              if (!WARI_KINDS.includes(pending.wari)) { pending = Object.assign({}, pending, { wari }); unlockInputs(); }   // 🏷s87 s86 までの控え（旧スタッフ区分の形）から送り直すときも、いま選んだ割引の種類を載せる・下の lockInputs で割引のチップも止め直す（再監査 minor-B：画面と送る値を食い違わせない）
               localStorage.setItem(draftKey, JSON.stringify(shkLite4(pending)));
               send.disabled = true;
               lockInputs();
