@@ -1277,6 +1277,50 @@ function msbRow(x, onGone) {
   const rgGo = pnd('button', 'btn btn-primary', '再生成する');
   rgGo.type = 'button';
   rgBox.appendChild(rgHint);
+  /* 📎s88（b204・2026-12-06 松原指示①）＝小窓に「素材を足す」（Plaud の共有URL・トーク履歴の .txt）。エンジンが対応（r.regenAdd）のときだけ出す。
+   *   添付は1件ずつ取り消せる・合計6MBまで。足した素材は次の再生成にも引き継ぐ（外すときは印）。新しい下書きが来たら欄を空に戻す。PC 版 b204 と同じ作法。 */
+  const rgAdd = pnd('div');
+  rgAdd.style.display = 'none';
+  const rgPl = pnd('input');
+  rgPl.type = 'text';
+  rgPl.maxLength = 1300;
+  rgPl.placeholder = 'Plaud の共有URL（空欄でもOK・3本まで）';
+  rgPl.setAttribute('aria-label', '足す Plaud の共有URL');
+  const rgFile = pnd('input');
+  rgFile.type = 'file';
+  rgFile.accept = '.txt,text/plain';
+  rgFile.multiple = true;
+  rgFile.setAttribute('aria-label', '足すトーク履歴の .txt');
+  const rgFiles = pnd('div');
+  const rgClrL = pnd('label', 'edit-note');
+  const rgClr = pnd('input');
+  rgClr.type = 'checkbox';
+  rgClr.style.cssText = 'width:auto;margin:0 6px 0 0';
+  rgClrL.appendChild(rgClr);
+  rgClrL.appendChild(document.createTextNode('前に足した素材を外す（今回足す分だけにする）'));
+  let rgFs = [];
+  const rgDraw = () => {
+    rgFiles.textContent = '';
+    rgFs.forEach((f, i) => {
+      const d = pnd('div', 'edit-note', '📎 ' + f.name + '　');
+      const xb = pnd('button', 'btn', '取消');
+      xb.type = 'button';
+      xb.addEventListener('click', () => { if (busy) return; rgFs.splice(i, 1); rgDraw(); });
+      d.appendChild(xb);
+      rgFiles.appendChild(d);
+    });
+  };
+  rgFile.addEventListener('change', () => {
+    if (!busy) Array.prototype.slice.call(rgFile.files || []).forEach(f => { if (rgFs.length < 5) rgFs.push(f); });
+    rgFile.value = '';
+    rgDraw();
+  });
+  rgAdd.appendChild(pnd('div', 'edit-note', '📎 素材を足す（Plaud の共有URL・LINE のトーク履歴 .txt）＝登録時の素材に足して作り直します。足した素材は、この方の次の再生成でも使います'));
+  rgAdd.appendChild(rgPl);
+  rgAdd.appendChild(rgFile);
+  rgAdd.appendChild(rgFiles);
+  rgAdd.appendChild(rgClrL);
+  rgBox.appendChild(rgAdd);
   rgBox.appendChild(rgGo);
   let rgPrev = null, rgNew = false;
   const status =(t, ng) => { res.className = 'result' + (ng ? ' ng' : ''); res.textContent = t; };
@@ -1299,6 +1343,7 @@ function msbRow(x, onGone) {
       plOn = !!r.plOn; plSet(r.pl);
       /* 🔁s79（b188）：エンジンが対応（r.regen）した、ボードで登 */
       rgBtn.style.display = r.regen ? '' : 'none';
+      rgAdd.style.display = (r.regen && r.regenAdd) ? '' : 'none';   // 📎s88（b204）：素材を足す口はエンジンが対応したときだけ
       /* 🔁s80（b189）：承認待ちの下書きが無い行も、エンジンが対応（r. */
       rgNew = !!(r.regen && r.regenNew && !pendTs);
       rgNo.textContent = rgNew ? '下書きを新しく作ります' : String(r.regenNo || '');
@@ -1373,6 +1418,7 @@ function msbRow(x, onGone) {
     rgBack.style.display = '';
     rgBox.style.display = 'none';
     rgHint.value = '';
+    rgPl.value = ''; rgFs = []; rgDraw(); rgClr.checked = false;   // 📎s88
     status('新しい下書きにしました', false);
     plSet(v.polish);
     if (plOn && v.polish === 'wait') plGo(q, pts, Date.now() + 240000);
@@ -1410,6 +1456,8 @@ function msbRow(x, onGone) {
   rgGo.addEventListener('click', async () => {
     if (busy || done || (!pendTs && !rgNew)) return;
     if (body.value !== made && !window.confirm('直した本文を捨てて再生成しますか？')) return;
+    const addOn = rgAdd.style.display !== 'none';   // 📎s88
+    if (addOn && rgFs.reduce((a, f) => a + f.size, 0) > 6291456) { status('添付が大きすぎます（合計6MBまで）。期間を絞って書き出してください', true); return; }
     busy = true; plTk++; plBox.style.display = 'none';
     const hold = body.value, pts = pendTs;
     send.disabled = true;
@@ -1420,9 +1468,15 @@ function msbRow(x, onGone) {
     rgGo.textContent = '受付中…';
     status('受け付けています…', false);
     try {
-      const r = await api({ api: 'moushiRegen', id: x.id, pendTs: pts, hint: rgHint.value });
+      let add = null;   // 📎s88：足す素材（Plaud の共有URL・トーク履歴の中身・前の分を外す印）
+      if (addOn) {
+        const talk = [];
+        for (const f of rgFs) talk.push({ name: f.name, text: await f.text() });
+        add = { pl: rgPl.value, talk: talk, clr: rgClr.checked ? 1 : 0 };
+      }
+      const r = await api({ api: 'moushiRegen', id: x.id, pendTs: pts, hint: rgHint.value, add: add });
       rgGo.textContent = '再生成中…';
-      status('再生成中…（1〜2分）', false);
+      status('再生成中…（1〜2分）' + (r.add ? '／足してある素材：' + ((r.add.pl || r.add.dv) ? 'Plaud ' + r.add.pl + '本・トーク履歴 ' + r.add.dv + '件' : 'なし') : ''), false);
       if (+r.plOn === 1) plOn = true;
       rgPoll(String(r.qts || ''), pts, hold, Date.now() + 240000);
     } catch (e) {
