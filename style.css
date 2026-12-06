@@ -439,6 +439,12 @@ html.jsok .rv.in{opacity:1;transform:none}
 #fabNikki{bottom:calc(220px + env(safe-area-inset-bottom))}
 #fabShukkin{bottom:calc(288px + env(safe-area-inset-bottom))}
 #fabReceipt{bottom:calc(356px + env(safe-area-inset-bottom))}
+/* 🧹s89（b205・2026-12-06 松原さん「ボード内の文体ラボはなくしてくれ。ただしいつでも復活できるように」）＝✍️ はサーバの印（home の styleLab → body.st-on）があるときだけ出す。
+   出していない間は上の3つを1段ずつ下へ詰める（すき間を作らない）。戻すときはボード側の切替だけ＝ここは触らない */
+body:not(.st-on) #fabStyle{display:none}
+body:not(.st-on) #fabNikki{bottom:calc(152px + env(safe-area-inset-bottom))}
+body:not(.st-on) #fabShukkin{bottom:calc(220px + env(safe-area-inset-bottom))}
+body:not(.st-on) #fabReceipt{bottom:calc(288px + env(safe-area-inset-bottom))}
 .fabm{position:fixed;right:84px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:42;display:flex;flex-direction:column;gap:2px;padding:6px;background:var(--card);border:1px solid var(--line);border-radius:18px}
 .fabm[hidden]{display:none}
 .fabm button{min-height:44px;padding:0 16px;border:0;border-radius:12px;background:transparent;color:var(--ink);font:inherit;font-size:17px;text-align:left;white-space:nowrap;cursor:pointer}

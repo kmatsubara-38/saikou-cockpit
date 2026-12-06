@@ -500,7 +500,15 @@ function dlyBand4(dly) {
   if (!b) { b = document.createElement('div'); b.id = 'dlyBand4'; b.className = 'result ng'; b.setAttribute('role', 'alert'); v.insertBefore(b, v.firstChild); }
   b.textContent = '🔴 毎朝の処理が止まっています（最後の生存証明＝' + (dly.last || 'なし') + '）＝GAS のエディタで cpInstallDaily を1回実行してください（設置したら翌朝7時台に消えます）';
 }
+/* 🧹s89（b205・2026-12-06 松原さん「ボード内の文体ラボはなくしてくれ。ただしいつでも復活できるように」）＝右下の ✍️ はサーバの印（home の styleLab）があるときだけ出す。
+ *   印が無い（畳んでいる・古い控え）＝出さない。出しているシートが文体ラボなら閉じる。中身（#sec-style・st* の束）は消していない＝ボード側の切替を戻せば、配り直さなくても出る */
+function stLab4(on) {
+  document.body.classList.toggle('st-on', !!on);
+  if (on) return;
+  try { const s9 = $('chatSheet'); if (s9 && !s9.classList.contains('hidden') && sheetMode4 === 'style') sheetClose(); } catch (e9) {}
+}
 function renderHome(d) {
+  try { stLab4(d && d.styleLab); } catch (eS9) {}
   try { dlyBand4(d && d.dly); } catch (eD) {}
   renderGauges(d);
   // スケジュール
@@ -3576,6 +3584,7 @@ function zangyoOpen4() {
 /* 🧰s82 ✍️ 文体ラボ＝下段のタブに在った #sec-style をそのままシートへ。入場の処理（話した内容が空なら送り先・温度感を既定へ・手本を温める＝読むだけ）はタブの時と同じ。
  *   ✍️ をもう一度押すと閉じる */
 function styleOpen4() {
+  if (!document.body.classList.contains('st-on')) return;   // 🧹s89：畳んでいる間は開かない
   const s = $('chatSheet');
   if (s && !s.classList.contains('hidden') && sheetMode4 === 'style') { sheetClose(); return; }
   const box = $('chatSheetBody'); if (!box) return;
