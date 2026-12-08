@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="no-referrer">
+<meta name="format-detection" content="telephone=no">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://script.google.com https://script.googleusercontent.com; img-src data:; base-uri 'none'; form-action 'none'">
+<title>ご紹介実績レポート</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&family=Outfit:wght@500;600;700&display=swap" rel="stylesheet" referrerpolicy="no-referrer">
+<style>
+/* サロン様専用の実績レポート（配信ページ r1）。数字は開くたびにボードの鏡から読む＝このファイルに金額・人数・お名前は1つも無い
+   文は全部定型（数字で意味が変わる評価の文は置かない）。色は白地・墨・ローズ。古い端末でも色が出るよう light-dark() は使わない */
+:root{--bg:#ffffff;--ink:#1c1416;--mute:#6b5d61;--rule:#e8dde0;--rose:#b3164b;--rose2:#f2b8c8;--navy:#2b3a55;--band:#b3164b;--bandink:#fff;--panel:#fbf5f7}
+@media (prefers-color-scheme:dark){:root{--bg:#14100f;--ink:#f3ecee;--mute:#b9aaae;--rule:#3a2d31;--rose:#e0527f;--rose2:#7a2a44;--navy:#8fa6cc;--band:#5a1029;--panel:#1d1618}}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 "Zen Kaku Gothic New","Hiragino Sans","Yu Gothic",sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-inline:max(5vw,16px)}
+.band.flush{padding-top:0}
+.wrap{max-width:1160px;margin:0 auto}
+.top{background:var(--band);color:var(--bandink)}
+.top .to{font-size:14px;opacity:.9;margin:0 0 6px;min-height:1.7em}
+h1{font-size:clamp(30px,4.4vw,46px);line-height:1.15;letter-spacing:-.01em;margin:0 0 14px;text-wrap:balance}
+.lead{font-size:17px;max-width:46em;margin:0}
+.num{font-family:Outfit,"Zen Kaku Gothic New",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:1px;background:rgba(255,255,255,.35);margin-top:28px;border:1px solid rgba(255,255,255,.35)}
+.kpi{background:var(--band);padding:16px 18px}
+.kpi b{display:block;font-size:14px;font-weight:500;opacity:.92}
+.kpi .v{display:block;font-size:clamp(28px,3.6vw,40px);font-weight:600;line-height:1.2}
+.kpi small{display:block;font-size:13px;opacity:.88}
+.total{margin:16px 0 0;font-size:15px}
+.stale{margin:14px 0 0;font-size:14px;padding:8px 12px;border:1px solid rgba(255,255,255,.55)}
+h2{font-size:clamp(22px,2.6vw,28px);line-height:1.3;margin:0 0 8px;text-wrap:balance}
+.sub{color:var(--mute);margin:0 0 18px;font-size:15px}
+.legend{display:flex;flex-wrap:wrap;gap:8px 20px;font-size:14px;margin:0 0 10px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.fig{position:relative;min-height:360px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font:13px Outfit,"Zen Kaku Gothic New",sans-serif;fill:var(--mute);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.cards{display:grid;grid-template-columns:minmax(0,1fr);gap:28px}
+@media(min-width:861px){.cards.n2{grid-template-columns:repeat(2,minmax(0,1fr))}.cards.n3{grid-template-columns:repeat(3,minmax(0,1fr))}.cards.n1 .card{max-width:34em}}
+.card{border-top:3px solid var(--rose);padding-top:14px}
+.card.c{border-color:var(--rose2)}
+.card.a{border-color:var(--navy)}
+.card h3{font-size:18px;margin:0 0 4px}
+.card p{margin:0 0 10px;font-size:15px}
+.steps{display:grid;gap:10px;margin:14px 0}
+.step{display:grid;grid-template-columns:7.5em minmax(0,1fr) 4.6em;align-items:center;gap:10px;font-size:15px}
+.bar{height:22px;background:var(--panel);border-radius:2px;overflow:hidden}
+.bar span{display:block;height:100%;background:var(--rose2)}
+.step .n{text-align:right;font-weight:600}
+.yr{display:grid;gap:8px;margin:12px 0}
+.yr div{display:grid;grid-template-columns:3.5em minmax(0,1fr) 6.5em;gap:10px;align-items:center;font-size:15px}
+.yr .bar span{background:var(--rose)}
+.yr.a .bar span{background:var(--navy)}
+.yr .r{text-align:right}
+.next{background:var(--panel);border-left:4px solid var(--rose);padding:22px 24px}
+.next h2{margin-bottom:10px}
+.next p{margin:0 0 10px;max-width:50em}
+.next p:last-child{margin-bottom:0}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{border-bottom:1px solid var(--rule);padding:7px 8px;text-align:right}
+th:first-child,td:first-child{text-align:left}
+th{font-weight:500;color:var(--mute)}
+tfoot td{font-weight:700;border-top:2px solid var(--ink)}
+.notes{font-size:14px;color:var(--mute)}
+ul.notes{padding-left:1.3em}
+.notes li{margin-bottom:4px}
+footer{border-top:1px solid var(--rule);font-size:14px;color:var(--mute)}
+footer p{margin:0 0 6px}
+.msg{max-width:34em;margin:0;font-size:17px}
+[hidden]{display:none!important}
+th,td{line-break:strict}
+@media(max-width:600px){.fig{min-height:300px}th,td{padding:6px 3px;font-size:12px}td:first-child,th:first-child{min-width:6.5em}.step{grid-template-columns:5.2em minmax(0,1fr) 4.4em}}
+@media print{.top{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+</style>
+</head>
+<body>
+<header class="band top">
+<div class="wrap">
+<p class="to" id="to"></p>
+<h1 id="h1">ご紹介実績レポート</h1>
+<p class="lead" id="lead">最新の内容を読み込んでいます。</p>
+<div class="kpis" id="kpis" hidden></div>
+<p class="total" id="total" hidden></p>
+<p class="stale" id="stale" hidden></p>
+</div>
+</header>
+
+<main id="main" hidden>
+<section class="band">
+<div class="wrap">
+<h2>月別のFee</h2>
+<p class="sub" id="chartsub"></p>
+<div class="legend" id="legend"></div>
+<div class="fig"><svg id="chart" role="img" aria-label="月別のFeeの積み上げ棒グラフ"></svg></div>
+</div>
+</section>
+
+<section class="band flush">
+<div class="wrap cards" id="cards"></div>
+</section>
+
+<section class="band flush" id="nextsec">
+<div class="wrap next" id="next"></div>
+</section>
+
+<section class="band flush">
+<div class="wrap">
+<h2>年別の内訳</h2>
+<div class="scroll"><table id="ytab"><thead></thead><tbody></tbody><tfoot></tfoot></table></div>
+<ul class="notes" id="notes"></ul>
+</div>
+</section>
+</main>
+
+<footer class="band">
+<div class="wrap">
+<p id="scope" hidden></p>
+<p>AGAメディカルクリニック 法人営業 松原 健太</p>
+</div>
+</footer>
+<noscript><p style="padding:16px">このページの表示には JavaScript が必要です。</p></noscript>
+
+<script>
+(function(){
+'use strict';
+var GAS='https://script.google.com/macros/s/AKfycby7wBMCZ8Wxlxd2dQX46TB0tdsf3fPJl90xcVxOPsndTVneOBNE0X5zaA6896tYRYXTrA/exec';
+var KIND=[['C','サロン様としてのご紹介','var(--rose2)'],['B','ディーラーとしてのつながり','var(--rose)'],['A','アンバサダー','var(--navy)']];
+var $=function(id){return document.getElementById(id)};
+/* 文字は必ず textContent で入れる（鏡の文字列を HTML として解釈させない） */
+function el(tag,cls,kids){var e=document.createElement(tag);if(cls)e.className=cls;(kids||[]).forEach(function(k){if(k==null)return;e.appendChild(typeof k==='string'?document.createTextNode(k):k)});return e}
+function num(text){return el('span','num',[text])}
+function yen(v){return '¥'+Math.round(v).toLocaleString('ja-JP')}
+function ymJ(ym){return ym.slice(0,4)+'年'+Number(ym.slice(5,7))+'月'}
+function mJ(ym){return Number(ym.slice(5,7))+'月'}
+function dJ(d,baseYear){var y=d.slice(0,4),s=Number(d.slice(5,7))+'月'+Number(d.slice(8,10))+'日';return y===baseYear?s:y+'年'+s}
+function clear(n){while(n.firstChild)n.removeChild(n.firstChild)}
+
+/* 合言葉は # の後ろだけを読む（サーバにもリンク元にも送られない）。?t= の形は読まない */
+function token(){var m=/^#(?:.*&)?t=([0-9a-f]{64})(?:&|$)/.exec(location.hash);return m?m[1]:''}
+var T=token(),CK=T?'pr1:'+T.slice(0,12):'';
+var KEEP_MS=14*24*60*60*1000;   /* 端末の控えは14日まで。過ぎた物・時刻のおかしい物は出さずに消す */
+function keep(d){try{localStorage.setItem(CK,JSON.stringify({at:Date.now(),d:d}))}catch(e){}}
+function kept(){try{var o=JSON.parse(localStorage.getItem(CK)||'null');if(!o)return null;var age=Date.now()-o.at;
+  if(!(typeof o.at==='number'&&age>=0&&age<=KEEP_MS&&o.d&&valid(o.d))){drop();return null}return o}catch(e){return null}}
+function drop(){try{localStorage.removeItem(CK)}catch(e){}}
+
+/* 鏡の形を確かめる（約束 v1 と違う物は出さない） */
+var YM=/^\d{4}-(0[1-9]|1[0-2])$/,YMD=/^\d{4}-\d{2}-\d{2}$/;
+function int(v){return typeof v==='number'&&isFinite(v)&&Math.floor(v)===v}
+/* 段階の人数：1〜2名は鏡が 'lt3' で返す約束。実数の 1・2 が来ても画面には出さない（lt で同じ扱いにする） */
+function cnt(v){return v==='lt3'||(int(v)&&v>=0)}
+function lt(v){return v==='lt3'||v===1||v===2}
+function series(a){if(!Array.isArray(a))return false;for(var i=0;i<a.length;i++){var r=a[i];if(!Array.isArray(r)||r.length!==2||!YM.test(r[0])||!int(r[1]))return false;if(i&&a[i-1][0]>=r[0])return false}return true}
+/* 額が0より大きい行だけ（0円の行＝実績なしの明細は「Feeが発生した月」に数えない） */
+function paid(a){return a.filter(function(r){return r[1]>0})}
+function valid(d){
+  if(!d||d.ok!==true||d.v!==1||typeof d.salon!=='string'||!/.様$/.test(d.salon)||typeof d.name!=='string')return false;
+  if(typeof d.asof!=='string'||(d.asof!==''&&!YMD.test(d.asof)))return false;   /* asof＝人数の時点。人数がまだ無い鏡（発行の直後など）は空 */
+  var f=d.fee;if(!f||!YM.test(f.through||'')||!series(f.C)||!series(f.B)||!series(f.A))return false;
+  if(f.C.length+f.B.length+f.A.length===0)return false;
+  if(f.planned!=null){var p=f.planned;if(!YM.test(p.ym||'')||!int(p.C)||!int(p.B)||!int(p.A))return false;if(p.send!=null&&!YMD.test(p.send))return false;if(p.pay!=null&&!YMD.test(p.pay))return false;if(p.ym<=f.through)return false}
+  if(d.funnel!=null){var u=d.funnel;if(!YMD.test(d.asof)||!int(u.apply)||u.apply<0)return false;if('seen' in u&&!(cnt(u.seen)&&cnt(u.contract)&&cnt(u.cont)))return false}
+  if(d.days!=null&&!(int(d.days.n)&&int(d.days.in8)&&typeof d.days.med==='number'))return false;
+  if(d.dealer!=null&&!(d.dealer.shops&&typeof d.dealer.shops==='object'&&YM.test(d.dealer.through||'')))return false;
+  if(d.note!=null&&!(typeof d.note.h==='string'&&Array.isArray(d.note.p)))return false;
+  return true;
+}
+
+function sum(a){return a.reduce(function(s,x){return s+x[1]},0)}
+function byYear(a){var o={};a.forEach(function(x){var y=x[0].slice(0,4);o[y]=(o[y]||0)+x[1]});return o}
+function niceTop(v){if(v<=0)return 10000;var p=Math.pow(10,Math.floor(Math.log10(v))),m=v/p;var s=[1,1.2,1.6,2,2.4,3.2,4,6,8,10];for(var i=0;i<s.length;i++)if(m<=s[i])return s[i]*p;return 10*p}
+
+var drawChart=null;
+function render(d,staleAt){
+  var f=d.fee,pl=f.planned||null,S=d.salon;
+  /* 「いま」＝人数の時点（asof）と端末の今日の遅い方（鏡を作る側と同じ決まり）。人数がまだ無い鏡は asof が空 */
+  var nw=new Date(),today=nw.getFullYear()+'-'+('0'+(nw.getMonth()+1)).slice(-2)+'-'+('0'+nw.getDate()).slice(-2);
+  var ref=(d.asof&&d.asof>today)?d.asof:today,by=ref.slice(0,4);
+  if(pl&&!(pl.send&&ref<=pl.send))pl=null;   /* 送付予定日を過ぎた予定・日付の無い予定は、どこにも出さない */
+  var data={C:f.C,B:f.B,A:f.A},tot={C:sum(f.C),B:sum(f.B),A:sum(f.A)},gt=tot.C+tot.B+tot.A;
+  var kinds=KIND.filter(function(k){return data[k[0]].length>0||(pl&&pl[k[0]]>0)});
+  var all=f.C.concat(f.B,f.A).map(function(x){return x[0]}).sort();
+  var first=all[0],thJ=ymJ(f.through)+'分',one=(first===all[all.length-1]&&first===f.through);   /* one＝明細が1か月分だけ */
+  var plSum=pl?pl.C+pl.B+pl.A:0;
+  document.title=S+' ご紹介実績レポート';
+  $('to').textContent=d.name||S;
+
+  var h1=$('h1');clear(h1);
+  h1.appendChild(document.createTextNode(S+'とのご縁から生まれた実績'));h1.appendChild(document.createElement('br'));
+  h1.appendChild(document.createTextNode('Fee明細の累計 '));h1.appendChild(num(yen(gt)));
+
+  var names=kinds.map(function(k){return k[1]});
+  $('lead').textContent=(one?ymJ(first)+'分に':ymJ(first)+'分から'+thJ+'までに')+'当院から'+S+'宛にお送りしたFee明細の額'+(pl?'（'+ymJ(pl.ym)+'分はお送りする予定の額）':'')+(names.length>1?'を、'+names.join('・')+'の'+names.length+'つに分けてまとめました。':'をまとめました。');
+
+  var kp=$('kpis');clear(kp);
+  kinds.forEach(function(k){var a=data[k[0]];kp.appendChild(el('div','kpi',[el('b','',[k[1]]),el('span','v num',[yen(tot[k[0]])]),el('small','',[a.length?ymJ(a[0][0])+'分〜':'—'])]))});
+  kp.hidden=false;
+
+  var tp=$('total');clear(tp);
+  tp.appendChild(document.createTextNode(thJ+'までにお送りしたFee明細の合計額（税込）です。'));
+  if(pl){
+    tp.appendChild(document.createTextNode('このほか、'+ymJ(pl.ym)+'分（'));tp.appendChild(num(yen(plSum)));
+    tp.appendChild(document.createTextNode('）の明細を'+(pl.send?dJ(pl.send,by)+'に':'')+'お送りする予定です'+(pl.pay?'（お支払いは'+dJ(pl.pay,by)+'の予定）':'')+'。'))}
+  tp.hidden=false;
+
+  var st=$('stale');
+  if(staleAt){var t=new Date(staleAt);st.textContent='最新の内容を取得できませんでした。前回（'+(t.getMonth()+1)+'月'+t.getDate()+'日）に開いたときの内容を表示しています。';st.hidden=false}else st.hidden=true;
+
+  $('chartsub').textContent='対象月ごとのFee（税込）。'+(kinds.length>1?'棒の色は区分を表します。':'')+(pl?'右端の薄い棒は'+ymJ(pl.ym)+'分（お送りする予定の額）です。':'');
+  var lg=$('legend');clear(lg);
+  kinds.forEach(function(k){var i=document.createElement('i');i.style.background=k[2];lg.appendChild(el('span','',[i,k[1]]))});
+
+  /* グラフ：最初の月から（予定があれば予定の月まで）。数値だけで組む */
+  var last=pl?pl.ym:f.through,months=[];
+  for(var y=Number(first.slice(0,4)),m=Number(first.slice(5,7));;){var s=y+'-'+(m<10?'0':'')+m;months.push(s);if(s>=last||months.length>240)break;m++;if(m>12){m=1;y++}}
+  var mp={C:{},B:{},A:{}};['C','B','A'].forEach(function(k){data[k].forEach(function(x){mp[k][x[0]]=x[1]})});
+  if(pl)['C','B','A'].forEach(function(k){mp[k][pl.ym]=pl[k]});
+  var mt=function(mo){return (mp.C[mo]||0)+(mp.B[mo]||0)+(mp.A[mo]||0)};
+  var peak=months[0],pv=-1,maxAll=0;
+  months.forEach(function(mo){var v=mt(mo);if(v>maxAll)maxAll=v;if(!(pl&&mo===pl.ym)&&v>pv){pv=v;peak=mo}});
+  var top=niceTop(maxAll),svg=$('chart');
+  svg.setAttribute('aria-label',ymJ(months[0])+'分から'+ymJ(last)+'分までの月別Feeの積み上げ棒グラフ');
+  drawChart=function(){var W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return;var L=W<520?48:66,R=10,Tp=26,Bm=30,iw=W-L-R,ih=H-Tp-Bm;
+    var Y=function(v){return Tp+ih-(v/top)*ih},bw=iw/months.length,g='';
+    for(var i=0;i<=4;i++){var tv=top*i/4,lab=tv===0?'0':(top>=40000?(tv/10000)+'万':Math.round(tv).toLocaleString('ja-JP'));
+      g+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(tv)+'" y2="'+Y(tv)+'" stroke="var(--rule)"/><text x="'+(L-6)+'" y="'+(Y(tv)+4)+'" text-anchor="end">'+lab+'</text>'}
+    months.forEach(function(mo,i){var x=L+i*bw+bw*.15,w=bw*.7,base=0,op=(pl&&mo===pl.ym)?' fill-opacity=".4"':'';
+      KIND.forEach(function(k){var v=mp[k[0]][mo]||0;if(v>0){g+='<rect x="'+x+'" y="'+Y(base+v)+'" width="'+w+'" height="'+(Y(base)-Y(base+v))+'" fill="'+k[2]+'"'+op+'/>';base+=v}});
+      if(mo.slice(5)==='01'||i===0)g+='<text x="'+(L+i*bw)+'" y="'+(H-8)+'">'+mo.slice(0,4)+(W<520?'':'年')+'</text>'});
+    if(pv>0){var pk=months.indexOf(peak),px=L+pk*bw+bw/2,left=px<W*0.45;
+      g+='<text x="'+px+'" y="'+Math.max(14,Y(pv)-8)+'" text-anchor="'+(left?'start':'end')+'" style="fill:var(--ink);font-weight:600">'+ymJ(peak)+'分 '+yen(pv)+'</text>'}
+    svg.innerHTML=g};
+
+  /* 区分ごとのカード（Fee か人数がある区分だけ） */
+  var cards=$('cards');clear(cards);
+  var yrBars=function(a,cls){var o=byYear(a),ys=Object.keys(o).sort(),mx=Math.max.apply(null,ys.map(function(k){return o[k]}).concat([1]));var box=el('div','yr'+(cls?' '+cls:''));
+    ys.forEach(function(yy){var sp=document.createElement('span');sp.style.width=Math.max(0,o[yy])/mx*100+'%';box.appendChild(el('div','',[el('span','',[yy+'年']),el('div','bar',[sp]),el('span','r num',[yen(o[yy])])]))});return box};
+  var fu=d.funnel;
+  if(f.C.length||(fu&&fu.apply>0)){var c=el('div','card c',[el('h3','',['サロン様としてのご紹介'])]);
+    if(fu&&fu.apply>0){
+      if('seen' in fu&&fu.apply>=5){c.appendChild(el('p','',[S+'からご紹介いただいた方の歩みです（ご紹介'+fu.apply+'名・'+dJ(d.asof,'')+'時点）。']));
+        /* 1〜2名の段階は「3名未満」と出し、棒は描かない（1人の結果が分かる数を出さない） */
+        var steps=el('div','steps');[['お申込み',fu.apply],['受診',fu.seen],['ご契約',fu.contract],['継続',fu.cont]].forEach(function(r,i){var low=i>0&&lt(r[1]),sp=document.createElement('span');sp.style.width=low?'0':Math.min(100,r[1]/fu.apply*100)+'%';steps.appendChild(el('div','step',[el('span','',[r[0]]),el('div','bar',[sp]),el('span','n num',[low?'3名未満':r[1]+'名'])]))});c.appendChild(steps);
+        if(d.days&&d.days.n>=5)c.appendChild(el('p','',['お申込みから初診の日（予定を含む）までの日数は、初診の日がある'+d.days.n+'名中'+d.days.in8+'名が8日以内（中央値'+d.days.med+'日）でした。']))}
+      else c.appendChild(el('p','',[S+'からご紹介いただいた方は'+fu.apply+'名です（'+dJ(d.asof,'')+'時点）。']))}
+    if(f.C.length)c.appendChild(el('p','notes',['Fee累計 ',num(yen(tot.C)),'（'+thJ+'まで）']));
+    cards.appendChild(c)}
+  var shopsShown=false;
+  if(f.B.length){var b=el('div','card',[el('h3','',['ディーラーとしてのつながり']),el('p','',[S+'のディーラーとしてのつながりから生まれた、ほかのサロン様からのご紹介分です。']),yrBars(f.B,'')]);
+    if(d.dealer){var ks=Object.keys(d.dealer.shops).filter(function(k){return /^\d{4}$/.test(k)&&int(d.dealer.shops[k])}).sort();
+      shopsShown=ks.length>0;
+      if(ks.length)b.appendChild(el('p','',['Feeが発生したサロン様の数：'+ks.map(function(k){return k+'年'+(k===d.dealer.through.slice(0,4)?'（'+mJ(d.dealer.through)+'分まで）':'')+' '+d.dealer.shops[k]+'店'}).join('／')]))}
+    cards.appendChild(b)}
+  if(f.A.length){var am=el('div','card a',[el('h3','',['アンバサダー']),el('p','',['アンバサダーとしてご縁をつないでいただいた方のご利用分です。']),yrBars(f.A,'a')]);
+    var ap=paid(f.A);   /* 0円の行（実績なしの明細）は「Feeが発生した月」に数えない。最初の月も額がある最初の行から */
+    if(ap.length&&ap[0][0]!==f.through)am.appendChild(el('p','',[ymJ(ap[0][0])+'分から'+thJ+'までの間で、Feeが発生した月は'+ap.length+'か月です。']));   /* 最初の月＝最後の月のときは「XからXまで」になるので出さない */
+    cards.appendChild(am)}
+
+  cards.className='wrap cards n'+cards.children.length;
+
+  /* 次の一手のご相談（関所を通した文があるサロン様だけ）。無ければ締めの定型文 */
+  var nx=$('next');clear(nx);
+  if(d.note&&d.note.h){nx.appendChild(el('h2','',[d.note.h]));d.note.p.forEach(function(t){if(typeof t==='string'&&t)nx.appendChild(el('p','',[t]))})}
+  else nx.appendChild(el('p','',['ご不明な点やご相談は、担当の松原までお気軽にお知らせください。']));
+
+  /* 年別の表：合計は sent だけ。予定は別の行（合計に入れない） */
+  var tb=$('ytab');var th=tb.tHead,bd=tb.tBodies[0],ft=tb.tFoot;clear(th);clear(bd);clear(ft);
+  var row=function(cells,head){var tr=document.createElement('tr');cells.forEach(function(c,i){var td=document.createElement(head?'th':'td');if(i&&!head)td.className='num';td.textContent=c;tr.appendChild(td)});return tr};
+  var short={C:'サロン様のご紹介',B:'ディーラー',A:'アンバサダー'};
+  th.appendChild(row(['年'].concat(kinds.map(function(k){return short[k[0]]}),kinds.length>1?['合計']:[]),true));
+  var yo={C:byYear(f.C),B:byYear(f.B),A:byYear(f.A)},years={};['C','B','A'].forEach(function(k){Object.keys(yo[k]).forEach(function(yy){years[yy]=1})});
+  Object.keys(years).sort().forEach(function(yy){var v=kinds.map(function(k){return yo[k[0]][yy]||0}),s=v.reduce(function(a,b){return a+b},0);
+    bd.appendChild(row([yy+'年'+(yy===f.through.slice(0,4)&&f.through.slice(5)!=='12'?'（'+mJ(f.through)+'分まで）':'')].concat(v.map(yen),kinds.length>1?[yen(s)]:[])))});
+  if(pl)bd.appendChild(row([ymJ(pl.ym)+'分（お送りする予定）'].concat(kinds.map(function(k){return yen(pl[k[0]])}),kinds.length>1?[yen(plSum)]:[])));
+  ft.appendChild(row(['明細の累計（'+thJ+'まで）'].concat(kinds.map(function(k){return yen(tot[k[0]])}),kinds.length>1?[yen(gt)]:[])));
+
+  var ns=$('notes');clear(ns);
+  ns.appendChild(el('li','',['Feeの金額＝当院がお送りした'+S+'宛のFee明細の合計欄（'+(one?ymJ(first)+'分':ymJ(first)+'分〜'+thJ)+'）。'+(pl?ymJ(pl.ym)+'分は'+(pl.send?dJ(pl.send,by)+'に':'')+'お送りする予定の明細の額で、累計には入れていません。':'')]));
+  if(fu&&fu.apply>=5&&('seen' in fu))ns.appendChild(el('li','',['ご紹介の段階別の人数＝当院の顧客管理の'+dJ(d.asof,'')+'時点の数で、紹介元が'+S+'の'+fu.apply+'名。受診＝初診を受けられた方、ご契約＝ご購入のあった方、継続＝2か月以上にわたってご購入のあった方。']));
+  if(shopsShown)ns.appendChild(el('li','',['ディーラーのサロン数＝明細の行から数えた下限で、'+ymJ(d.dealer.through)+'分までの数です（自動では新しくなりません）。']));
+  ns.appendChild(el('li','',[(fu&&fu.apply>0?'ご紹介の人数は'+dJ(d.asof,'')+'時点の数です（ふだんは1日1回、自動で新しくなります）。':'')+'Feeは明細をお送りした月の分まで載ります（いまは'+thJ+'まで）。']));
+
+  var sc=$('scope');sc.textContent='このページは'+S+'へのご報告用です。URLの転送や公開はお控えください。URLがほかの方に伝わったときは、担当の松原までお知らせください。このURLを止めて、新しいURLをお送りします。';sc.hidden=false;
+  $('main').hidden=false;drawChart();
+}
+
+function fail(text){
+  document.title='ご紹介実績レポート';$('to').textContent='';$('h1').textContent='ご紹介実績レポート';
+  $('lead').textContent=text;['kpis','total','stale','main','scope'].forEach(function(id){$(id).hidden=true});
+}
+var GONE='このページは表示できません。お手数ですが、担当の松原までお知らせください。';
+
+if(typeof ResizeObserver==='function')new ResizeObserver(function(){if(drawChart)drawChart()}).observe($('chart'));
+else window.addEventListener('resize',function(){if(drawChart)drawChart()});
+
+if(!T){fail(GONE);return}
+var old=kept();if(old)render(old.d,0);   /* 前に開いたときの中身を先に出し、裏で最新に差し替える */
+var ac=(typeof AbortController==='function')?new AbortController():null,tm=ac?setTimeout(function(){try{ac.abort()}catch(e){}},25000):null;
+fetch(GAS,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({api:'pr',t:T}),redirect:'follow',referrerPolicy:'no-referrer',credentials:'omit',cache:'no-store',signal:ac?ac.signal:undefined})
+.then(function(r){if(!r.ok)throw new Error('http');return r.json()})
+.then(function(d){if(tm)clearTimeout(tm);
+  if(d&&d.ok===false&&d.busy)throw new Error('busy');    /* 混雑・一時的な失敗＝控えは消さない（通信できなかったときと同じ扱い） */
+  if(d&&d.ok===false){drop();fail(GONE);return}          /* 止めたURL・違うURL＝端末の控えも消す */
+  if(!valid(d))throw new Error('shape');
+  keep(d);render(d,0)})
+.catch(function(){if(tm)clearTimeout(tm);
+  if(old)render(old.d,old.at);
+  else fail('通信できませんでした。少し時間をおいて、もう一度開いてください。')});
+})();
+</script>
+</body>
+</html>
