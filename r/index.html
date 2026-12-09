@@ -8,7 +8,7 @@
 <meta name="color-scheme" content="light only">
 <meta name="format-detection" content="telephone=no">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://script.google.com https://script.googleusercontent.com; img-src data:; base-uri 'none'; form-action 'none'">
-<title>ご紹介実績レポート</title>
+<title>医療提携実績</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&family=Outfit:wght@500;600;700&display=swap" rel="stylesheet" referrerpolicy="no-referrer">
@@ -79,6 +79,11 @@ h1 .num{display:block;margin-top:2px;font-size:clamp(40px,11.6vw,80px);line-heig
 .bar span{display:block;height:100%;background:var(--mark,var(--green))}
 .step .n,.annual-bar .num{text-align:right;font-weight:500}
 .fee-line{color:var(--muted);font-size:14px}
+.stats-h{margin:22px 0 0;color:var(--deep);font-size:15px;font-weight:700;line-height:1.6}
+.stats{display:grid;gap:12px}
+.stat{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center}
+.stat-name{grid-column:1 / -1}
+.stat .n{text-align:right;font-weight:500}
 .annual{padding-bottom:clamp(32px,5vw,60px)}
 .annual h2{margin-bottom:14px}
 .scroll{max-width:100%;min-width:0;overflow-x:auto}
@@ -138,7 +143,7 @@ noscript p{padding:16px}
   .intro{display:block;margin-top:12px}
   .lead{margin-top:10px;padding:0;border:0}
   h1 .num{font-size:44px}
-  .monthly,.card,tr,.closing{break-inside:avoid}
+  .monthly,.card,.stat,tr,.closing{break-inside:avoid}
   h2,h3{break-after:avoid}
   .fig svg{height:64mm}
   .scroll{overflow:visible}
@@ -152,7 +157,7 @@ noscript p{padding:16px}
   <div class="wrap">
     <p class="to" id="to"></p>
     <div class="intro">
-      <h1 id="h1">ご紹介実績レポート</h1>
+      <h1 id="h1">医療提携実績</h1>
       <p class="lead" id="lead">最新の内容を読み込んでいます。</p>
     </div>
     <div class="kpis" id="kpis" hidden></div>
@@ -211,7 +216,9 @@ var KEEP_MS=14*24*60*60*1000;   /* 端末の控えは14日まで。過ぎた物�
 function cacheData(d){
   var f=d.fee,p=f.planned,u=d.funnel,days=d.days;
   var kinds=f.kinds.map(function(k){
-    return {tone:k.tone,main:k.main,label:k.label,short:k.short,rows:k.rows,text:k.text,note:k.note};
+    var o={tone:k.tone,main:k.main,label:k.label,short:k.short,rows:k.rows,text:k.text,note:k.note},s=k.stats;
+    if(statsOk(s))o.stats={title:s.title,unit:s.unit,asof:s.asof,rows:s.rows,foot:s.foot,note:s.note};
+    return o;
   });
   var counts=null;
   if(u){
@@ -242,6 +249,13 @@ function monthString(s){return typeof s==='string'&&YM.test(s)}
 function caption(s){return typeof s==='string'&&s.length>0&&s.length<=40}
 function stringList(a){return Array.isArray(a)&&a.every(function(s){return typeof s==='string'})}
 function nonnegative(n){return int(n)&&n>=0}
+/* 区分の中の数の表（stats）：形どおりのときだけ描く。形が違っても、ページのほかの所はそのまま出す */
+function shortList(a){return a==null||(stringList(a)&&a.length<=3)}
+function statsOk(s){
+  if(!s||typeof s!=='object'||!caption(s.title)||typeof s.unit!=='string'||!s.unit||s.unit.length>4||!dateString(s.asof))return false;
+  if(!Array.isArray(s.rows)||s.rows.length<1||s.rows.length>6||!shortList(s.foot)||!shortList(s.note))return false;
+  return s.rows.every(function(r){return Array.isArray(r)&&r.length===2&&typeof r[0]==='string'&&r[0].length>0&&r[0].length<=60&&(r[1]==='lt3'||(int(r[1])&&r[1]>=1))});
+}
 function valid(d){
   if(!d||d.ok!==true||d.v!==2||typeof d.salon!=='string'||d.salon.slice(-1)!=='様'||typeof d.name!=='string')return false;
   if(d.asof!==''&&!dateString(d.asof))return false;
@@ -371,6 +385,22 @@ function addJourney(box,d){
   box.appendChild(steps);
   if(d.days&&d.days.n>=5)box.appendChild(el('p','',['お申込みから初診の日（予定を含む）までの日数は、初診の日がある'+d.days.n+'名中'+d.days.in8+'名が8日以内（中央値'+d.days.med+'日）でした。']));
 }
+/* 数の表：名前を上、棒と数を下に。1〜2 は棒を出さず「3◯未満」（人数と同じ守り方） */
+function addStats(box,s){
+  box.appendChild(el('h4','stats-h',[s.title]));
+  var max=s.rows.reduce(function(n,r){return lt(r[1])?n:Math.max(n,r[1])},1),list=el('div','stats');
+  s.rows.forEach(function(r){
+    var low=lt(r[1]),track=el('div');
+    if(!low){
+      var fill=el('span');
+      fill.style.width=Math.min(100,r[1]/max*100)+'%';
+      track.className='bar';track.appendChild(fill);
+    }
+    list.appendChild(el('div','stat',[el('span','stat-name',[r[0]]),track,el('span','n num',[low?'3'+s.unit+'未満':r[1]+s.unit])]));
+  });
+  box.appendChild(list);
+  (s.foot||[]).forEach(function(t){box.appendChild(el('p','',[t]))});
+}
 function addCard(parent,label,color){
   var body=el('div','card-body'),card=el('section','card',[el('h3','',[label]),body]);
   if(color)card.style.setProperty('--mark',color);
@@ -399,10 +429,10 @@ function render(d,staleAt){
   all.sort();
   var first=all[0],thJ=ymJ(f.through)+'分',one=(first===all[all.length-1]&&first===f.through);   /* one＝明細が1か月分だけ */
   var gt=totals.reduce(add,0),plSum=pl?pl.amounts.reduce(add,0):0;
-  document.querySelector('title').textContent=S+' ご紹介実績レポート';
+  document.querySelector('title').textContent=S+' 医療提携実績';
   $('to').textContent=d.name||S;
   var h1=$('h1');clear(h1);
-  h1.appendChild(document.createTextNode(S+'とのご縁から生まれた実績'));
+  h1.appendChild(document.createTextNode('医療提携実績'));
   h1.appendChild(el('span','caption',['Fee明細の累計 ']));
   h1.appendChild(num(yen(gt)));
   var names=shown.map(function(i){return kinds[i].label});
@@ -450,6 +480,7 @@ function render(d,staleAt){
       if(paragraphs.length)box.appendChild(el('p','',[paragraphs[0]]));
       if(k.rows.length)box.appendChild(yearBars(yearly[i]));
       paragraphs.slice(1).forEach(function(s){box.appendChild(el('p','',[s]))});
+      if(statsOk(k.stats))addStats(box,k.stats);
     }
   });
 
@@ -480,7 +511,10 @@ function render(d,staleAt){
   var ns=$('notes');clear(ns);
   ns.appendChild(el('li','',['Feeの金額＝当院がお送りした'+S+'宛のFee明細の合計欄（'+(one?ymJ(first)+'分':ymJ(first)+'分〜'+thJ)+'）。'+(pl?ymJ(pl.ym)+'分は'+(pl.send?dJ(pl.send,by)+'に':'')+'お送りする予定の明細の額で、累計には入れていません。':'')]));
   if(fu&&fu.apply>=5&&('seen' in fu))ns.appendChild(el('li','',['ご紹介の段階別の人数＝当院の顧客管理の'+dJ(d.asof,'')+'時点の数で、紹介元が'+S+'の'+fu.apply+'名。受診＝初診を受けられた方、ご契約＝ご購入のあった方。']));
-  shown.forEach(function(i){(kinds[i].note||[]).forEach(function(s){ns.appendChild(el('li','',[s]))})});
+  shown.forEach(function(i){
+    (kinds[i].note||[]).forEach(function(s){ns.appendChild(el('li','',[s]))});
+    if(!kinds[i].main&&statsOk(kinds[i].stats))(kinds[i].stats.note||[]).forEach(function(s){ns.appendChild(el('li','',[s]))});
+  });
   ns.appendChild(el('li','',[(fu&&fu.apply>0?'ご紹介の人数は'+dJ(d.asof,'')+'時点の数です（ふだんは1日1回、自動で新しくなります）。':'')+'Feeは明細をお送りした月の分まで載ります（いまは'+thJ+'まで）。']));
 
   var sc=$('scope');sc.textContent='このページは'+S+'へのご報告用です。URLの転送や公開はお控えください。URLがほかの方に伝わったときは、担当の松原までお知らせください。このURLを止めて、新しいURLをお送りします。';sc.hidden=false;
@@ -488,7 +522,7 @@ function render(d,staleAt){
 }
 
 function fail(text){
-  document.title='ご紹介実績レポート';$('to').textContent='';$('h1').textContent='ご紹介実績レポート';
+  document.title='医療提携実績';$('to').textContent='';$('h1').textContent='医療提携実績';
   $('lead').textContent=text;['kpis','total','stale','main','scope'].forEach(function(id){$(id).hidden=true});
 }
 var GONE='このページは表示できません。お手数ですが、担当の松原までお知らせください。';
