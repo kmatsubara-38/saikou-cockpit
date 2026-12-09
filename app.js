@@ -2280,11 +2280,9 @@ function pdGet4(id, pre) {
 }
 function pdShell4(it) {
   const c = pnd('div', 'pcard');
+  /* 🧹s91（b218・松原さん「はい、無くす」）「対応ステータス…読み込み中…」の節を出さない＝一覧の行が持つ項目と📌の1行だけ（届いたら pdShow4 が描き直す） */
+  c.appendChild(pnd('div', 'muted', '📌 一覧の内容（くわしい中身を取りにいっています）'));
   c.appendChild(pnd('div', 'pmeta', '担当 ' + (it.tanto || '—')));
-  const ls = pnd('div', 'psec');
-  ls.appendChild(pnd('div', 'psh', '対応ステータス（新規提携の前後）'));
-  ls.appendChild(pnd('div', 'psub', '読み込み中…（Salesforce・数秒）'));
-  c.appendChild(ls);
   if (it.nextNote || it.nextDate) {
     const na = pnd('div', 'psec');
     na.appendChild(pnd('div', 'psh', '次回アクション'));
@@ -2576,7 +2574,7 @@ function pqmIn(ev) {
   if (!PQM.pat) pqmPf();
   if (!PQM.idx) {
     if (!PQM.fetching && Date.now() - PQM.ft > 60000) pqmFetch();
-    if (PQM.fetching && !PQM.pat) { pqmMsg('サロン様の索引を読み込んでいます…'); return; }
+    if (PQM.fetching && !PQM.pat) { pqmMsg(''); return; }   // 🧹s91（b218）索引の初回も文字を出さない（届いたら pqmFetch が撃ち直す）
     if (!PQM.pat) { pqmMsg(''); if (!cmp && pqmNk(q).length >= 2) PQM.t = setTimeout(pqmPat, 700); return; }
   }
   const f = pqmFind(q); pqmDraw(f, q);
