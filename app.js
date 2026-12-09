@@ -2252,7 +2252,7 @@ const PDC4 = {}, PDI4 = {}, PDB4 = {};
  *   一覧の行を結ぶたびに id を待ち行列へ→描き終わった直後に {api:'partnerDetailBatch', ids} を1回だけ（quiet＝押した札を送信中にしない）。届いた中身は取った時刻つきでメモリへ。
  *   押した瞬間＝メモリに在れば「hh時mm分 時点」を添えて即描き、裏で個別の最新を1回取り直して差し替える。無ければ骨組み＋個別の取得（まとめの返事を待たない） */
 let PDQ4 = [], PDT4 = 0;
-const pdHm4 = t => { const d = new Date(t); return d.getHours() + '時' + ('0' + d.getMinutes()).slice(-2) + '分'; };
+const pdHm4 = t => { const d = new Date(t); return (d.toDateString() === new Date().toDateString() ? '' : (d.getMonth() + 1) + '/' + d.getDate() + ' ') + d.getHours() + '時' + ('0' + d.getMinutes()).slice(-2) + '分'; };   // 🔎s90 監査の直し F7：今日でない時刻は日付つき
 const pdFresh4 = id => { const h = PDC4[id]; return !!(h && !h.b && Date.now() - h.at < 180000); };
 function pdQ4(id) {
   const h = PDC4[id];
@@ -2481,6 +2481,38 @@ function pqmLoad() {
   }
   if (!PQM.idx || Date.now() - (PQM.idx.at || 0) > 600000) pqmFetch();
   pqmPf();   // 🔎s84 患者様のお名前の索引（メモリだけ）
+  pqmBn();   // 🔎s90（b217）索引の骨（メモリだけ）
+}
+/* 🔎s90（b217・2026-12-09 松原さん「この読み込み画面も一切なしで、0秒表示されるように」）＝PC の salonJs（PQB・pqBone・pqPre・cpPqRecent1）と同じ型。
+ *   ・索引の骨＝{api:'pipeBones'}（提携先の鏡だけ・外部通信0）を検索欄に初めて触れたとき1回（10分より古ければ取り直す・失敗したら60秒は撃ち直さない）。
+ *     🔴PQM.bones はメモリだけ（id＝Salesforce のレコードの Id は端末の保存領域に入れない）
+ *   ・最近開いた社＝localStorage 'cpPqRecent1'（管理番号だけ・最大8件・新しい順）。骨が届いたら既存のまとめ読み pdQ4（partnerDetailBatch・1日300件の予算）へ
+ *   ・候補が3件以下＝pdQ4（すぐ自動で開く場面は撃たない）。候補に指を置いた先読みは監査の直し F2 で撤去（Salesforce の照会を b216 より増やさない） */
+const pqmZ = k => String(k).replace(/^0+/, '');
+const pqmBo = k => (PQM.bones && PQM.bones[pqmZ(k)]) || null;
+const pqmRl = () => { try { const a = JSON.parse(localStorage.getItem('cpPqRecent1') || '[]'); return Array.isArray(a) ? a.slice(0, 8).map(String) : []; } catch (e) { return []; } };
+const pqmRc = k => { try { k = String(k); const a = pqmRl().filter(x => x !== k); a.unshift(k); localStorage.setItem('cpPqRecent1', JSON.stringify(a.slice(0, 8))); } catch (e) {} };
+async function pqmBn() {
+  if (PQM.bf || Date.now() - (PQM.bt || 0) < (PQM.bones ? 600000 : 60000)) return;
+  PQM.bf = true; PQM.bt = Date.now();
+  let r = null;
+  try { r = await api({ api: 'pipeBones' }, { quiet: 1 }); } catch (e) { r = null; }
+  PQM.bf = false;
+  if (!(r && r.ok && r.rows && Object.keys(r.rows).length)) return;
+  PQM.bones = r.rows;
+  pqmRl().forEach(k => { const o = pqmBo(k); if (o && o.id) pdQ4(o.id); });
+}
+function pqmBone(r, bn) {
+  const c = pnd('div', 'pcard'), h = pnd('h4');
+  h.appendChild(document.createTextNode(r[1])); h.appendChild(pnd('span', 'ppill', '#' + r[0]));
+  if (bn && bn.status) h.appendChild(pnd('span', 'ppill ok', bn.status));
+  if (bn && bn.active) h.appendChild(pnd('span', 'ppill' + (bn.active.indexOf('休') >= 0 ? ' wa' : ''), bn.active));
+  c.appendChild(h);
+  if (!bn) return c;
+  c.appendChild(pnd('div', 'pmeta', '担当 ' + (bn.tanto || '—') + (bn.last ? '　/　最終活動 ' + bn.last : '')));
+  if (bn.contract) { const s = pnd('div', 'psec'); s.appendChild(pnd('div', 'psh', '契約締結日')); s.appendChild(pnd('div', 'psub', bn.contract)); c.appendChild(s); }
+  if (bn.nextDate || bn.nextNote) { const a = pnd('div', 'psec'); a.appendChild(pnd('div', 'psh', '次回アクション')); a.appendChild(pnd('div', 'psub', (bn.nextDate ? bn.nextDate + '　' : '') + (bn.nextNote || ''))); c.appendChild(a); }
+  return c;
 }
 async function pqmFetch() {
   if (PQM.fetching) return;
@@ -2522,7 +2554,8 @@ function pqmDraw(f, q) {
   if (!f) return;
   const L1 = pqmNk(q).length;   // 🧰s83（b193 T-17）1文字のお名前は「👤 患者様名で探す」か Enter で探す（自動では撃たない）
   if (!f.n && !f.pn) { if (L1 >= 2) { c.appendChild(pnd('div', 'muted', 'サロン様の候補はありません＝打ち終わると患者様名で探します')); return; } if (L1) c.appendChild(pnd('div', 'muted', 'サロン様の候補はありません＝1文字のお名前は下のボタンか Enter で探します')); }
-  f.c.forEach(r => { const b = pnd('button', 'chip', r[0] + '　' + r[1]); b.type = 'button'; b.style.margin = '4px 6px 0 0'; b.addEventListener('click', () => pqmOpen(r, true)); c.appendChild(b); });
+  f.c.forEach(r => { const b = pnd('button', 'chip', r[0] + '　' + r[1]); b.type = 'button'; b.style.margin = '4px 6px 0 0'; b.addEventListener('click', () => pqmOpen(r, true)); c.appendChild(b); });   // 🔎s90 監査の直し F2：指を置いた先読み（partnerDetail の pre）は撃たない＝開く側の pipeSearch と二重に Salesforce を照会しない
+  if (f.n <= 3 && !(f.n === 1 && !f.pn) && !f.ex) f.c.forEach(r => { const o = pqmBo(r[0]); if (o && o.id) pdQ4(o.id); });   // 🔎s90 候補が3件以下＝既存のまとめ読みへ（すぐ自動で開く場面＝1件に決まった・一致の候補は撃たない）
   if (f.n > f.c.length) c.appendChild(pnd('div', 'muted', 'ほか ' + (f.n - f.c.length) + '件＝もう少し入れると絞れます'));
   /* 🔎s84 監査A critical-1：お名前の候補は直近200件だけの先出し。打った語のサーバ検索を走らせたら（PQM.sv）チップは引っ込め、件数は下の結果（全件）だけ */
   if (f.pn && PQM.sv !== q) {
@@ -2576,10 +2609,22 @@ function pqmOpen(r, force) {
   PQM.k = r[0]; PQM.last = '';
   const b = $('pipeRes'); if (!b) return;
   b.textContent = ''; b.style.opacity = '';
+  pqmRc(r[0]);
   const q9 = ++PQM.seq;
-  const A = pnd('div', 'pcard'), h = pnd('h4');
-  h.appendChild(document.createTextNode(r[1])); h.appendChild(pnd('span', 'ppill', '#' + r[0])); A.appendChild(h);
-  const sk = pnd('div', 'psub', 'パイプラインを読み込んでいます…'); A.appendChild(sk); b.appendChild(A);
+  /* 🔎s90（b217）選んだ瞬間に本物の中身＝①控え（PDC4）が在れば全部の中身（3分以内に個別で取った物は📌も出さず取り直さない）②無ければ骨 ③骨も無ければ題名だけ。
+   *   「読み込んでいます」は出さない。裏の pipeSearch は今までどおり0.2秒後に1回・届いたら控えへ・同じなら📌の行を消すだけ・失敗なら古い中身を残して⚠️の1行 */
+  const bn = pqmBo(r[0]), id = bn && bn.id, hm = id ? PDC4[id] : null, fr = !!(hm && pdFresh4(id)), s0 = hm ? JSON.stringify(hm.r.partner) : '';
+  const A = pnd('div'); let n = null;
+  if (hm) {
+    if (!fr) { n = pnd('div', 'muted', '📌 ' + pdHm4(hm.at) + ' 時点の内容（最新を確かめています…）'); A.appendChild(n); }
+    A.appendChild(pipePartner(JSON.parse(s0)));
+  } else {
+    if (bn) { n = pnd('div', 'muted', '📌 索引の内容（くわしい中身を取りにいっています）'); A.appendChild(n); }
+    A.appendChild(pqmBone(r, bn));
+  }
+  b.appendChild(A);
+  const bad = m => { if (n) { n.textContent = '⚠️ 最新に更新できませんでした（' + (hm ? pdHm4(hm.at) + ' 時点の内容' : '索引の内容のまま') + '）'; return; } A.appendChild(pnd('div', 'muted', m)); };
+  if (fr) return;
   PQM.p = 1;
   PQM.t = setTimeout(async () => {
     PQM.p = 0;
@@ -2587,13 +2632,16 @@ function pqmOpen(r, force) {
     try {
       const x = await api({ api: 'pipeSearch', q: r[0] });
       if (q9 !== PQM.seq) return;
+      const sx = x.partner ? JSON.stringify(x.partner) : '', i2 = (x.partner && x.partner.id) || id;
+      if (sx && i2 && !x.ambiguous) { PDC4[i2] = { r: { ok: true, partner: JSON.parse(sx) }, at: Date.now() }; if (x.warn || x.fbErr) PDC4[i2].b = 1; }   // 🔎s90 監査の直し F3：あいまいは控えない・注意つきは次に必ず取り直す
+      if (hm && sx === s0 && !x.warn && !x.fbErr && !x.ambiguous) { if (n && n.parentNode) n.parentNode.removeChild(n); return; }
       const w = pnd('div');
       if (x.warn) w.appendChild(pnd('div', 'muted', '⚠️ ' + x.warn));
       if (x.fbErr) w.appendChild(pnd('div', 'muted', '⚠️ フィードバック実施の取得に失敗：' + x.fbErr));
       if (x.partner) { x.partner._amb = !!x.ambiguous; w.appendChild(pipePartner(x.partner)); }
       else w.appendChild(pnd('div', 'muted', x.note || 'Salesforce にこの管理番号の提携先が見つかりませんでした'));
       if (A.parentNode) A.parentNode.replaceChild(w, A);
-    } catch (e) { if (q9 === PQM.seq) sk.textContent = e.message; }
+    } catch (e) { if (q9 === PQM.seq) bad(e.message); }
   }, 200);
 }
 if ($('pipeQ')) {
