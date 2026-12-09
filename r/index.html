@@ -225,9 +225,11 @@ function cacheData(d){
     counts={apply:u.apply};
     if('seen' in u){counts.seen=u.seen;counts.contract=u.contract}
   }
-  return {ok:true,v:2,name:d.name,salon:d.salon,asof:d.asof,
+  var out={ok:true,v:2,name:d.name,salon:d.salon,asof:d.asof,
     fee:{through:f.through,kinds:kinds,planned:p&&{ym:p.ym,amounts:p.amounts,send:p.send,pay:p.pay}},
-    funnel:counts,days:days?{n:days.n,in8:days.in8,med:days.med}:null};
+    funnel:counts,days:days?{n:days.n,in8:days.in8,med:days.med}:null},ts=d.stats;
+  if(statsOk(ts))out.stats={title:ts.title,unit:ts.unit,asof:ts.asof,rows:ts.rows,foot:ts.foot,note:ts.note};   /* 鏡の直下の数の表も、形どおりの物だけ運ぶ */
+  return out;
 }
 function keep(d){try{localStorage.setItem(CK,JSON.stringify({at:Date.now(),d:cacheData(d)}))}catch(e){}}
 function kept(){try{var o=JSON.parse(localStorage.getItem(CK)||'null');if(!o)return null;var age=Date.now()-o.at;
@@ -260,7 +262,9 @@ function valid(d){
   if(!d||d.ok!==true||d.v!==2||typeof d.salon!=='string'||d.salon.slice(-1)!=='様'||typeof d.name!=='string')return false;
   if(d.asof!==''&&!dateString(d.asof))return false;
   var f=d.fee;
-  if(!f||!monthString(f.through)||!Array.isArray(f.kinds)||f.kinds.length<1||f.kinds.length>3)return false;
+  if(!f||!Array.isArray(f.kinds)||f.kinds.length>3)return false;
+  var bare=f.kinds.length===0;   /* 明細の区分が無い鏡＝人数と数の表だけ */
+  if(bare?(f.through!==''||f.planned!==null):!monthString(f.through))return false;
   var tones=[],mainCount=0,rowCount=0;
   for(var i=0;i<f.kinds.length;i++){
     var k=f.kinds[i];
@@ -272,7 +276,7 @@ function valid(d){
     if(k.main)mainCount++;
     rowCount+=k.rows.length;
   }
-  if(!rowCount||mainCount>1)return false;
+  if((!bare&&!rowCount)||mainCount>1)return false;
   var p=f.planned;
   if(p!==null){
     if(!p||!monthString(p.ym)||p.ym<=f.through)return false;
@@ -285,6 +289,7 @@ function valid(d){
     if('seen' in u&&!(cnt(u.seen)&&cnt(u.contract)))return false;
   }
   if(d.days!=null&&!(int(d.days.n)&&int(d.days.in8)&&typeof d.days.med==='number'))return false;
+  if(bare&&!((d.funnel&&d.funnel.apply>0)||statsOk(d.stats)))return false;   /* 出す中身が無い鏡は表示しない（形の違う数の表は「無い」と同じ＝それだけでページを止めない） */
   return true;
 }
 function sum(a){return a.reduce(function(s,x){return s+x[1]},0)}
@@ -386,8 +391,8 @@ function addJourney(box,d){
   if(d.days&&d.days.n>=5)box.appendChild(el('p','',['お申込みから初診の日（予定を含む）までの日数は、初診の日がある'+d.days.n+'名中'+d.days.in8+'名が8日以内（中央値'+d.days.med+'日）でした。']));
 }
 /* 数の表：名前を上、棒と数を下に。1〜2 は棒を出さず「3◯未満」（人数と同じ守り方） */
-function addStats(box,s){
-  box.appendChild(el('h4','stats-h',[s.title]));
+function addStats(box,s,bare){
+  if(!bare)box.appendChild(el('h4','stats-h',[s.title]));
   var max=s.rows.reduce(function(n,r){return lt(r[1])?n:Math.max(n,r[1])},1),list=el('div','stats');
   s.rows.forEach(function(r){
     var low=lt(r[1]),track=el('div');
@@ -409,7 +414,49 @@ function addCard(parent,label,color){
 }
 
 var drawChart=null;
+/* Fee の節（月別・年別の表・上の数字）を出す／しまう */
+function feeParts(on){
+  document.querySelector('.monthly').hidden=!on;
+  document.querySelector('.annual h2').hidden=!on;
+  document.querySelector('.annual .scroll').hidden=!on;
+  if(!on){var kp=$('kpis'),tp=$('total');clear(kp);clear(tp);kp.hidden=true;tp.hidden=true}   /* 前に描いた金額の文字も残さない */
+}
+function showStale(staleAt){
+  var st=$('stale');
+  if(staleAt){var t=new Date(staleAt);st.textContent='最新の内容を取得できませんでした。前回（'+(t.getMonth()+1)+'月'+t.getDate()+'日）に開いたときの内容を表示しています。';st.hidden=false}else st.hidden=true;
+}
+function showScope(S){
+  var sc=$('scope');sc.textContent='このページは'+S+'へのご報告用です。URLの転送や公開はお控えください。URLがほかの方に伝わったときは、担当の松原までお知らせください。このURLを止めて、新しいURLをお送りします。';sc.hidden=false;
+}
+/* 題名・宛名・大きい見出し（どの形のページでも同じ） */
+function head(d){
+  var S=d.salon,h1=$('h1');
+  document.querySelector('title').textContent=S+' 医療提携実績';
+  $('to').textContent=d.name||S;
+  clear(h1);
+  h1.appendChild(document.createTextNode('医療提携実績'));
+  return h1;
+}
+/* 明細の区分が無い鏡：ご紹介いただいた方の歩みと、ご紹介から提携に至った数だけ */
+function renderBare(d,staleAt){
+  var S=d.salon,fu=d.funnel,top=statsOk(d.stats)?d.stats:null;
+  drawChart=null;feeParts(false);
+  head(d);
+  $('lead').textContent=S+'からのご紹介の実績をまとめました。';
+  showStale(staleAt);
+  var cards=$('cards');clear(cards);
+  if(fu&&fu.apply>0)addJourney(addCard(cards,'ご紹介いただいた方の歩み'),d);
+  if(top)addStats(addCard(cards,top.title),top,true);
+  var ns=$('notes');clear(ns);
+  if(fu&&fu.apply>=5&&('seen' in fu))ns.appendChild(el('li','',['ご紹介の段階別の人数＝当院の顧客管理の'+dJ(d.asof,'')+'時点の数で、紹介元が'+S+'の'+fu.apply+'名。受診＝初診を受けられた方、ご契約＝ご購入のあった方。']));
+  if(top)(top.note||[]).forEach(function(s){ns.appendChild(el('li','',[s]))});
+  ns.appendChild(el('li','',[(fu&&fu.apply>0?'ご紹介の人数は'+dJ(d.asof,'')+'時点の数です。ふだんは':'このページの数は、ふだんは')+'1日1回、自動で新しくなります。']));
+  showScope(S);
+  $('main').hidden=false;
+}
 function render(d,staleAt){
+  if(!d.fee.kinds.length){renderBare(d,staleAt);return}
+  feeParts(true);
   var f=d.fee,pl=f.planned||null,S=d.salon;
   /* 「いま」＝人数の時点（asof）と端末の今日の遅い方（鏡を作る側と同じ決まり）。人数がまだ無い鏡は asof が空 */
   var nw=new Date(),today=nw.getFullYear()+'-'+('0'+(nw.getMonth()+1)).slice(-2)+'-'+('0'+nw.getDate()).slice(-2);
@@ -429,10 +476,7 @@ function render(d,staleAt){
   all.sort();
   var first=all[0],thJ=ymJ(f.through)+'分',one=(first===all[all.length-1]&&first===f.through);   /* one＝明細が1か月分だけ */
   var gt=totals.reduce(add,0),plSum=pl?pl.amounts.reduce(add,0):0;
-  document.querySelector('title').textContent=S+' 医療提携実績';
-  $('to').textContent=d.name||S;
-  var h1=$('h1');clear(h1);
-  h1.appendChild(document.createTextNode('医療提携実績'));
+  var h1=head(d);
   h1.appendChild(el('span','caption',['Fee明細の累計 ']));
   h1.appendChild(num(yen(gt)));
   var names=shown.map(function(i){return kinds[i].label});
@@ -452,8 +496,7 @@ function render(d,staleAt){
     tp.appendChild(document.createTextNode('）の明細を'+(pl.send?dJ(pl.send,by)+'に':'')+'お送りする予定です'+(pl.pay?'（お支払いは'+dJ(pl.pay,by)+'の予定）':'')+'。'))}
   tp.hidden=false;
 
-  var st=$('stale');
-  if(staleAt){var t=new Date(staleAt);st.textContent='最新の内容を取得できませんでした。前回（'+(t.getMonth()+1)+'月'+t.getDate()+'日）に開いたときの内容を表示しています。';st.hidden=false}else st.hidden=true;
+  showStale(staleAt);
 
   $('chartsub').textContent='対象月ごとのFee（税込）。'+(shown.length>1?'棒の色は区分を表します。':'')+(pl?'右端の薄い棒は'+ymJ(pl.ym)+'分（お送りする予定の額）です。':'');
   var lg=$('legend');clear(lg);
@@ -483,6 +526,8 @@ function render(d,staleAt){
       if(statsOk(k.stats))addStats(box,k.stats);
     }
   });
+  var top=statsOk(d.stats)?d.stats:null;   /* 区分の中に数の表を持たない鏡の、ご紹介から提携に至った数（形どおりのときだけ） */
+  if(top)addStats(addCard(cards,top.title),top,true);
 
   var tb=$('ytab');var th=tb.tHead,bd=tb.tBodies[0],ft=tb.tFoot;clear(th);clear(bd);clear(ft);
   tb.className=shown.length===3?'many':'';
@@ -515,9 +560,10 @@ function render(d,staleAt){
     (kinds[i].note||[]).forEach(function(s){ns.appendChild(el('li','',[s]))});
     if(!kinds[i].main&&statsOk(kinds[i].stats))(kinds[i].stats.note||[]).forEach(function(s){ns.appendChild(el('li','',[s]))});
   });
+  if(top)(top.note||[]).forEach(function(s){ns.appendChild(el('li','',[s]))});
   ns.appendChild(el('li','',[(fu&&fu.apply>0?'ご紹介の人数は'+dJ(d.asof,'')+'時点の数です（ふだんは1日1回、自動で新しくなります）。':'')+'Feeは明細をお送りした月の分まで載ります（いまは'+thJ+'まで）。']));
 
-  var sc=$('scope');sc.textContent='このページは'+S+'へのご報告用です。URLの転送や公開はお控えください。URLがほかの方に伝わったときは、担当の松原までお知らせください。このURLを止めて、新しいURLをお送りします。';sc.hidden=false;
+  showScope(S);
   $('main').hidden=false;drawChart();
 }
 
