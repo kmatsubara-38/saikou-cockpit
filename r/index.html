@@ -216,7 +216,7 @@ var KEEP_MS=14*24*60*60*1000;   /* 端末の控えは14日まで。過ぎた物�
 function cacheData(d){
   var f=d.fee,p=f.planned,u=d.funnel,days=d.days;
   var kinds=f.kinds.map(function(k){
-    var o={tone:k.tone,main:k.main,label:k.label,short:k.short,rows:k.rows,text:k.text,note:k.note},s=k.stats;
+    var o={tone:k.tone,main:k.main,label:k.label,short:k.short,rows:k.rows,text:k.text,note:k.note},s=k.stats;if(k.zero===true)o.zero=true;
     if(statsOk(s))o.stats={title:s.title,unit:s.unit,asof:s.asof,rows:s.rows,foot:s.foot,note:s.note};
     return o;
   });
@@ -272,6 +272,7 @@ function valid(d){
     if(!caption(k.label)||!caption(k.short)||!series(k.rows))return false;
     if(('text' in k&&!stringList(k.text))||('note' in k&&!stringList(k.note)))return false;
     if('main' in k&&typeof k.main!=='boolean')return false;
+    if('zero' in k&&!(k.zero===true&&!k.main&&!k.rows.length))return false;   /* まだ金額の無い区分の欄＝行なし・主の区分ではない */
     tones[k.tone]=true;
     if(k.main)mainCount++;
     rowCount+=k.rows.length;
@@ -513,7 +514,9 @@ function render(d,staleAt){
   if(fu&&fu.apply>0&&!shown.some(function(i){return kinds[i].main})){
     addJourney(addCard(cards,'ご紹介いただいた方の歩み'),d);
   }
-  shown.forEach(function(i){
+  /* 欄を出す区分＝金額のある区分と、まだ金額の無い区分（zero）。並びは鏡のまま */
+  var cardIdx=[];kinds.forEach(function(k,i){if(shown.indexOf(i)>=0||(k.zero===true&&!k.rows.length))cardIdx.push(i)});
+  cardIdx.forEach(function(i){
     var k=kinds[i],box=addCard(cards,k.label,palette[k.tone]);
     if(k.main){
       addJourney(box,d);
@@ -556,7 +559,7 @@ function render(d,staleAt){
   var ns=$('notes');clear(ns);
   ns.appendChild(el('li','',['Feeの金額＝当院がお送りした'+S+'宛のFee明細の合計欄（'+(one?ymJ(first)+'分':ymJ(first)+'分〜'+thJ)+'）。'+(pl?ymJ(pl.ym)+'分は'+(pl.send?dJ(pl.send,by)+'に':'')+'お送りする予定の明細の額で、累計には入れていません。':'')]));
   if(fu&&fu.apply>=5&&('seen' in fu))ns.appendChild(el('li','',['ご紹介の段階別の人数＝当院の顧客管理の'+dJ(d.asof,'')+'時点の数で、紹介元が'+S+'の'+fu.apply+'名。受診＝初診を受けられた方、ご契約＝ご購入のあった方。']));
-  shown.forEach(function(i){
+  cardIdx.forEach(function(i){
     (kinds[i].note||[]).forEach(function(s){ns.appendChild(el('li','',[s]))});
     if(!kinds[i].main&&statsOk(kinds[i].stats))(kinds[i].stats.note||[]).forEach(function(s){ns.appendChild(el('li','',[s]))});
   });
