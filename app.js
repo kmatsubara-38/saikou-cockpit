@@ -1167,7 +1167,12 @@ function regDraftControls(reg) {
  *   🔴送れたときは、その行を一覧から消す（鏡は次の更新で追いつく）。r2：すでに書かれていた（filled）ときは本文を残して送信だけ止める。
  *   🔴r2：直した本文があるときの🤖押し直しは確認してから／承認待ちの下書きを出したときは、その ts（pendTs）を送信に添える。 */
 function msbWriting(host) {
-  return [...host.querySelectorAll('textarea')].some(t => String(t.value || '').trim());
+  return [...host.querySelectorAll('textarea')].some(t => String(t.value || '').trim() || (t.parentNode && t.parentNode.style && t.parentNode.style.display !== 'none'));   // 🛠s93 監査の直し：開いている行（空の作成中の欄も）は書きかけ
+}
+/* 🛠s93（b222・設計 第1弾 B2）：作成中の文＝サーバが組んだ部品（making の m1＋経過分＋m2）。受付から15分を超えたら late（通知センターの案内）に変える＝追いかけも止める（PC の mkc と同じ） */
+function msbMkMsg(m) {
+  const a = Date.now() - (+(m && m.since) || 0);
+  return a > 900000 ? String((m && m.late) || '') : String((m && m.m1) || '') + Math.max(0, Math.floor(a / 60000)) + String((m && m.m2) || '');
 }
 async function msbLoad(force) {
   const host = $('msbHost');
@@ -1260,6 +1265,18 @@ function msbRow(x, onGone) {
   let busy = false, done = false, made = '', pendTs = '';
   /* 🖋s81（b191・申し送り README §3-8）：plOn のときだけ清書を20秒おき・最長+4分追いかける（直していたら差し替えずに聞く・fail は止める・skip は本文そのまま） */
   let plOn = false, plSt = '', plTk = 0;
+  /* 🛠s93（b222・設計 第1弾 B1〜B3）：mk＝作成中（サーバの making）／tpl＝下書きの無い行の空の型（サーバの tpl・空の編集欄を押したときだけ入れる＝手で書く道）。
+   *   作成中と下書きの無い行は、空の型を本文に置かない（編集欄は空・案内はサーバの ph・空の型は押す／キーを打ったときだけ・作成中は入れない＝受付から15分を超えたらサーバが tpl を戻す）。承認は 下書きが無い（作成中も）ときは本文が出したまま＝空か空の型のまま の間 押せない
+   *   （送るボタンの無効化＋押しても送らない・作成中は読み取り専用） */
+  let mk = null, tpl = '';
+  const blk = () => (!pendTs && body.value === made) || !!(mk && !tpl);   // 作成中（15分以内）は書いた本文があっても送らない（再生成を断られて本文を残したとき）
+  const sendUp = () => { if (!done) send.disabled = busy || blk(); };
+  body.addEventListener('input', sendUp);
+  const tplIn = () => { if (tpl && !body.value && !body.readOnly) { body.value = made = tpl; sendUp(); } };   // 監査の直し：focus では入れない＝開いた直後の本文は必ず空
+  body.addEventListener('pointerdown', tplIn);
+  body.addEventListener('keydown', tplIn);
+  body.addEventListener('paste', tplIn);   // 🛠s93 再監査 L：貼り付け・ドロップでも型が入る（focus・input・変換では入れない）
+  body.addEventListener('drop', tplIn);
   const PLW = { wait: '清書待ち', done: '清書済み', fail: '清書できず', none: '清書なし（素材なし）' };   // 🧩s92（b221）：none＝登録に素材が無く書けることが無かった（失敗ではない・追いかけない）
   const plTag = pnd('span', 'ppill', ''); plTag.style.display = 'none';
   const plSet = (v) => { plSt = PLW[v] ? v : ''; plTag.textContent = PLW[plSt] || ''; plTag.style.display = plSt ? '' : 'none'; };
@@ -1333,7 +1350,7 @@ function msbRow(x, onGone) {
   let rgPrev = null, rgNew = false;
   const status =(t, ng) => { res.className = 'result' + (ng ? ' ng' : ''); res.textContent = t; };
   const gone = (ms) => setTimeout(() => { if (c.parentNode) c.parentNode.removeChild(c); onGone(); }, ms);
-  const shut = () => { plTk++; plSet(''); plBox.style.display = 'none'; body.value = made = pendTs = ''; ed.style.display = 'none'; chev.style.transform = 'rotate(-90deg)'; tg.setAttribute('aria-expanded', 'false'); status('', false); };
+  const shut = () => { plTk++; mk = null; tpl = ''; body.readOnly = false; plSet(''); plBox.style.display = 'none'; body.value = made = pendTs = ''; ed.style.display = 'none'; chev.style.transform = 'rotate(-90deg)'; tg.setAttribute('aria-expanded', 'false'); status('', false); };
   tg.addEventListener('click', async () => {
     if (busy || done) return;
     if (ed.style.display !== 'none') {
@@ -1346,33 +1363,23 @@ function msbRow(x, onGone) {
     status('読込中…', false);
     try {
       const r = await api({ api: 'moushiOpen', id: x.id });
-      made = body.value = String(r.text || '');
-      pendTs = String(r.pendTs || '');
-      plOn = !!r.plOn; plSet(r.pl);
-      /* 🔁s79（b188）：エンジンが対応（r.regen）した、ボードで登 */
-      rgBtn.style.display = r.regen ? '' : 'none';
-      rgAdd.style.display = (r.regen && r.regenAdd) ? '' : 'none';   // 📎s88（b204）：素材を足す口はエンジンが対応したときだけ
-      /* 🔁s80（b189）：承認待ちの下書きが無い行も、エンジンが対応（r. */
-      rgNew = !!(r.regen && r.regenNew && !pendTs);
-      rgNo.textContent = rgNew ? '下書きを新しく作ります' + (r.addHint ? '（' + String(r.addHint) + '）' : '') : String(r.regenNo || '');   // 🧩s92（b221）：エンジン b162 の addOnly のときだけ「足した素材だけで作れます」を押す前に見せる
-      rgBox.style.display = 'none';
-      rgBack.style.display = 'none';
-      rgPrev = null;
-      note.textContent = String(r.msg || '');
-      note.style.color = r.bad ? 'var(--warn)' : '';
+      mkShow(r);   // 🛠s93（b222）：本文・作成中・空欄の案内・再生成まわり（PC の msbOpen と同じ決まり）
       ed.style.display = '';
       chev.style.transform = '';
       tg.setAttribute('aria-expanded', 'true');
       status('', false);
+      if (mk && !tpl) mkGo();
     } catch (e) {
       status(e.message, true);
     } finally {
       busy = false;
       tg.disabled = done;
+      sendUp();
     }
   });
   send.addEventListener('click', async () => {
     if (busy || done) return;
+    if (blk()) { sendUp(); return; }   // 🛠s93（b222）：作成中・空の型のままは送らない（押せない状態の二重の守り）
     const text = body.value.trim();
     if (!text) { body.focus(); return; }
     if (plSt === 'wait' && !window.confirm('清書待ちです。今の本文（AI の聞き取りの文）で送りますか')) return;
@@ -1396,7 +1403,7 @@ function msbRow(x, onGone) {
       if (!done) { send.disabled = false; tg.disabled = false; }
     }
   });
-  const rgIdle = () => { busy = false; send.disabled = false; tg.disabled = false; body.readOnly = false; rgBtn.disabled = false; rgGo.disabled = false; rgGo.textContent = '再生成する'; };
+  const rgIdle = () => { busy = false; send.disabled = false; tg.disabled = false; body.readOnly = false; rgBtn.disabled = false; rgGo.disabled = false; rgGo.textContent = '再生成する'; sendUp(); };
   const rgBad = (m) => { rgIdle(); status(m, true); };
   const rgPoll = (q, pts, hold, dl) => setTimeout(async () => {
     if (!c.isConnected) return;
@@ -1428,6 +1435,7 @@ function msbRow(x, onGone) {
     rgHint.value = '';
     rgPl.value = ''; rgFs = []; rgDraw(); rgClr.checked = false;   // 📎s88
     status('新しい下書きにしました', false);
+    mk = null; tpl = ''; sendUp();   // 🛠s93（b222）
     plSet(v.polish);
     if (plOn && v.polish === 'wait') plGo(q, pts, Date.now() + 240000);
   }, 10000);
@@ -1449,6 +1457,50 @@ function msbRow(x, onGone) {
       plBox.appendChild(k1); plBox.appendChild(k2); plBox.style.display = '';
     } else if (v.polish === 'fail' || v.polish === 'none') note.textContent = String(v.msg || '');   // 🧩s92（b221）：none も文だけ出して止める
   }, 20000); f(); };
+  /* 🛠s93（b222・設計 第1弾 B1〜B3）：開いた結果（moushiOpen）を編集欄に出す。作成中（making）と下書きの無い行（none）は本文を空に・作成中は読み取り専用。追いかけで描き直すときも同じ */
+  /* 🛠s93 監査の直し：開いた結果を編集欄と再生成まわりに当てる（開いたとき・追いかけで出来たとき・再生成を断られたとき＝作成中のときの表示を残さない）。
+   *   作成中（受付から15分以内）はサーバが regen を0にする＝修正（再生成）・素材を足すは出ない。15分を超えたら（late）tpl と regen が戻る＝手で書ける */
+  const mkShow = (r) => {
+    mk = r.making || null;
+    tpl = r.none ? String(r.tpl || '') : '';
+    made = body.value = r.none ? '' : String(r.text || '');
+    body.readOnly = !!(mk && !tpl);
+    body.placeholder = String(r.ph || '');
+    pendTs = String(r.pendTs || '');
+    plOn = !!r.plOn; plSet(r.pl);
+    /* 🔁s79（b188）：エンジンが対応（r.regen）した、ボードで登 */
+    rgBtn.style.display = r.regen ? '' : 'none';
+    rgAdd.style.display = (r.regen && r.regenAdd) ? '' : 'none';   // 📎s88（b204）：素材を足す口はエンジンが対応したときだけ
+    /* 🔁s80（b189）：承認待ちの下書きが無い行も、エンジンが対応（r. */
+    rgNew = !!(r.regen && r.regenNew && !pendTs);
+    rgNo.textContent = rgNew ? '下書きを新しく作ります' + (r.addHint ? '（' + String(r.addHint) + '）' : '') : String(r.regenNo || '');   // 🧩s92（b221）：エンジン b162 の addOnly のときだけ「足した素材だけで作れます」を押す前に見せる
+    rgBox.style.display = 'none';
+    rgBack.style.display = 'none';
+    rgPrev = null;
+    note.textContent = String(r.msg || '');
+    note.style.color = r.bad ? 'var(--warn)' : '';
+  };
+  /* 🛠s93（b222・設計 第1弾 B2）：作成中の追いかけ＝清書の追いかけ（plGo）と同じ作り（plTk の番号＝同時に1本・画面を閉じたら止まる）。15秒おき・受付から15分で止める。
+   *   走っている間は受付の行の状態だけを見る（moushiRegenPeek に 'mk:'＋Id＝外部通信0）。終わったらサーバが開き直した結果（moushiOpen と同じ形）を返す＝それで描き直す。
+   *   やり直しで新しい受付が作成中ならその受付を追う。下書きが出来なかったら案内と手で書く道（空欄を押すと空の型） */
+  const mkGo = () => { const tk = ++plTk; const f = () => setTimeout(async () => {
+    if (tk !== plTk || done || !c.isConnected || !mk) return;
+    note.textContent = msbMkMsg(mk);
+    let o = null;
+    try { o = await api({ api: 'moushiRegenPeek', qts: String(mk.since), pendTs: 'mk:' + x.id }, { quiet: 1 }); }
+    catch (e) {
+      if (tk !== plTk || done || !c.isConnected) return;
+      if (e && e.data) { note.textContent = e.message; return; }   // 照合で止まった（同じお名前の下書きが2件 等）＝言って止める
+      if (Date.now() - (+mk.since || 0) < 1200000) f();   // 通信の失敗が続いても受付から20分で止める
+      return;
+    }
+    if (tk !== plTk || done || !c.isConnected) return;
+    if (!o || o.wait) { f(); return; }
+    mkShow(o);   // 自動の差し替え＝focus しない（利用者が今いる欄を動かさない）
+    if (pendTs) status('下書きが出来ました', false);
+    sendUp();
+    if (mk && !tpl) mkGo();
+  }, 15000); f(); };
   rgBtn.addEventListener('click', () => {
     if (busy || done) return;
     const o = rgBox.style.display === 'none';
@@ -1466,7 +1518,7 @@ function msbRow(x, onGone) {
     if (body.value !== made && !window.confirm('直した本文を捨てて再生成しますか？')) return;
     const addOn = rgAdd.style.display !== 'none';   // 📎s88
     if (addOn && rgFs.reduce((a, f) => a + f.size, 0) > 6291456) { status('添付が大きすぎます（合計6MBまで）。期間を絞って書き出してください', true); return; }
-    busy = true; plTk++; plBox.style.display = 'none';
+    busy = true; plTk++; mk = null; plBox.style.display = 'none';
     const hold = body.value, pts = pendTs;
     send.disabled = true;
     tg.disabled = true;
@@ -1488,6 +1540,7 @@ function msbRow(x, onGone) {
       if (+r.plOn === 1) plOn = true;
       rgPoll(String(r.qts || ''), pts, hold, Date.now() + 240000);
     } catch (e) {
+      if (e.data && e.data.open && e.data.open.making) { mk = e.data.open.making; tpl = ''; }   // 🛠s93 再監査 J：作成中で断られた＝描き直さない（本文・小窓の入力を残す）・承認は止める
       rgBad(e.message);
     }
   });
