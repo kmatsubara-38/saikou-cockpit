@@ -1260,7 +1260,7 @@ function msbRow(x, onGone) {
   let busy = false, done = false, made = '', pendTs = '';
   /* 🖋s81（b191・申し送り README §3-8）：plOn のときだけ清書を20秒おき・最長+4分追いかける（直していたら差し替えずに聞く・fail は止める・skip は本文そのまま） */
   let plOn = false, plSt = '', plTk = 0;
-  const PLW = { wait: '清書待ち', done: '清書済み', fail: '清書できず' };
+  const PLW = { wait: '清書待ち', done: '清書済み', fail: '清書できず', none: '清書なし（素材なし）' };   // 🧩s92（b221）：none＝登録に素材が無く書けることが無かった（失敗ではない・追いかけない）
   const plTag = pnd('span', 'ppill', ''); plTag.style.display = 'none';
   const plSet = (v) => { plSt = PLW[v] ? v : ''; plTag.textContent = PLW[plSt] || ''; plTag.style.display = plSt ? '' : 'none'; };
   const plBox = pnd('div', 'edit-note'); plBox.style.display = 'none'; plBox.setAttribute('role', 'status');
@@ -1354,7 +1354,7 @@ function msbRow(x, onGone) {
       rgAdd.style.display = (r.regen && r.regenAdd) ? '' : 'none';   // 📎s88（b204）：素材を足す口はエンジンが対応したときだけ
       /* 🔁s80（b189）：承認待ちの下書きが無い行も、エンジンが対応（r. */
       rgNew = !!(r.regen && r.regenNew && !pendTs);
-      rgNo.textContent = rgNew ? '下書きを新しく作ります' : String(r.regenNo || '');
+      rgNo.textContent = rgNew ? '下書きを新しく作ります' + (r.addHint ? '（' + String(r.addHint) + '）' : '') : String(r.regenNo || '');   // 🧩s92（b221）：エンジン b162 の addOnly のときだけ「足した素材だけで作れます」を押す前に見せる
       rgBox.style.display = 'none';
       rgBack.style.display = 'none';
       rgPrev = null;
@@ -1447,7 +1447,7 @@ function msbRow(x, onGone) {
       const k1 = pnd('button', 'btn', '今の手直しを残す'), k2 = pnd('button', 'btn', '清書に差し替える'); k1.type = k2.type = 'button';
       k1.addEventListener('click', () => put(true)); k2.addEventListener('click', () => put(false));
       plBox.appendChild(k1); plBox.appendChild(k2); plBox.style.display = '';
-    } else if (v.polish === 'fail') note.textContent = String(v.msg || '');
+    } else if (v.polish === 'fail' || v.polish === 'none') note.textContent = String(v.msg || '');   // 🧩s92（b221）：none も文だけ出して止める
   }, 20000); f(); };
   rgBtn.addEventListener('click', () => {
     if (busy || done) return;
