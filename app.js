@@ -1268,15 +1268,14 @@ function msbRow(x, onGone) {
   /* 🛠s93（b222・設計 第1弾 B1〜B3）：mk＝作成中（サーバの making）／tpl＝下書きの無い行の空の型（サーバの tpl・空の編集欄を押したときだけ入れる＝手で書く道）。
    *   作成中と下書きの無い行は、空の型を本文に置かない（編集欄は空・案内はサーバの ph・空の型は押す／キーを打ったときだけ・作成中は入れない＝受付から15分を超えたらサーバが tpl を戻す）。承認は 下書きが無い（作成中も）ときは本文が出したまま＝空か空の型のまま の間 押せない
    *   （送るボタンの無効化＋押しても送らない・作成中は読み取り専用） */
-  let mk = null, tpl = '';
-  const blk = () => (!pendTs && body.value === made) || !!(mk && !tpl);   // 作成中（15分以内）は書いた本文があっても送らない（再生成を断られて本文を残したとき）
+  let mk = null, tpl = '', mkNo = null;   // 🧭s94 D3：mkNo＝作成中で再生成を断られた印（受付の時刻）。tpl は消さない＝断られた後も欄が空なら押す・キーで空の型が入る
+  const blk = () => (!pendTs && body.value === made) || !!(mk && !tpl) || !!(mkNo && Date.now() - (+mkNo.since || 0) <= 900000);   // 作成中（15分以内）は書いた本文があっても送らない（再生成を断られて本文を残したとき）
   const sendUp = () => { if (!done) send.disabled = busy || blk(); };
   body.addEventListener('input', sendUp);
   const tplIn = () => { if (tpl && !body.value && !body.readOnly) { body.value = made = tpl; sendUp(); } };   // 監査の直し：focus では入れない＝開いた直後の本文は必ず空
   body.addEventListener('pointerdown', tplIn);
   body.addEventListener('keydown', tplIn);
-  body.addEventListener('paste', tplIn);   // 🛠s93 再監査 L：貼り付け・ドロップでも型が入る（focus・input・変換では入れない）
-  body.addEventListener('drop', tplIn);
+  body.addEventListener('paste', tplIn);   // 🛠s93 再監査 L：貼り付けでも型が入る（focus・input・変換では入れない）。🧭s94 D2：ドロップは合図から外した（落とした中身が見出しの前に入りうる）
   const PLW = { wait: '清書待ち', done: '清書済み', fail: '清書できず', none: '清書なし（素材なし）' };   // 🧩s92（b221）：none＝登録に素材が無く書けることが無かった（失敗ではない・追いかけない）
   const plTag = pnd('span', 'ppill', ''); plTag.style.display = 'none';
   const plSet = (v) => { plSt = PLW[v] ? v : ''; plTag.textContent = PLW[plSt] || ''; plTag.style.display = plSt ? '' : 'none'; };
@@ -1333,7 +1332,9 @@ function msbRow(x, onGone) {
       xb.addEventListener('click', () => { if (busy) return; rgFs.splice(i, 1); rgDraw(); });
       d.appendChild(xb);
       rgFiles.appendChild(d);
+      rgFiles.appendChild(rlChips(f, '_r'));   // 🧭s94 B1：この添付の相手
     });
+    if (rgFs.length) rgFiles.appendChild(pnd('div', 'edit-note', RL_N));
   };
   rgFile.addEventListener('change', () => {
     if (!busy) Array.prototype.slice.call(rgFile.files || []).forEach(f => { if (rgFs.length < 5) rgFs.push(f); });
@@ -1342,6 +1343,10 @@ function msbRow(x, onGone) {
   });
   rgAdd.appendChild(pnd('div', 'edit-note', '📎 素材を足す（Plaud の共有URL・LINE のトーク履歴 .txt）＝登録時の素材に足して作り直します。足した素材は、この方の次の再生成でも使います'));
   rgAdd.appendChild(rgPl);
+  const rgPlR = pnd('div');   // 🧭s94 B1：録音ごとの相手
+  let rgPM = {};
+  rgPl.addEventListener('input', () => rlPlaud(rgPlR, rgPl.value, rgPM));
+  rgAdd.appendChild(rgPlR);
   rgAdd.appendChild(rgFile);
   rgAdd.appendChild(rgFiles);
   rgAdd.appendChild(rgClrL);
@@ -1350,7 +1355,7 @@ function msbRow(x, onGone) {
   let rgPrev = null, rgNew = false;
   const status =(t, ng) => { res.className = 'result' + (ng ? ' ng' : ''); res.textContent = t; };
   const gone = (ms) => setTimeout(() => { if (c.parentNode) c.parentNode.removeChild(c); onGone(); }, ms);
-  const shut = () => { plTk++; mk = null; tpl = ''; body.readOnly = false; plSet(''); plBox.style.display = 'none'; body.value = made = pendTs = ''; ed.style.display = 'none'; chev.style.transform = 'rotate(-90deg)'; tg.setAttribute('aria-expanded', 'false'); status('', false); };
+  const shut = () => { plTk++; mk = null; tpl = ''; mkNo = null; body.readOnly = false; plSet(''); plBox.style.display = 'none'; body.value = made = pendTs = ''; ed.style.display = 'none'; chev.style.transform = 'rotate(-90deg)'; tg.setAttribute('aria-expanded', 'false'); status('', false); };
   tg.addEventListener('click', async () => {
     if (busy || done) return;
     if (ed.style.display !== 'none') {
@@ -1434,8 +1439,9 @@ function msbRow(x, onGone) {
     rgBox.style.display = 'none';
     rgHint.value = '';
     rgPl.value = ''; rgFs = []; rgDraw(); rgClr.checked = false;   // 📎s88
+    rgPM = {}; rgPlR.textContent = '';   // 🧭s94
     status('新しい下書きにしました', false);
-    mk = null; tpl = ''; sendUp();   // 🛠s93（b222）
+    mk = null; tpl = ''; mkNo = null; sendUp();   // 🛠s93（b222）／🧭s94 D3：下書きに差し替わったら断られた印も外して判定し直す
     plSet(v.polish);
     if (plOn && v.polish === 'wait') plGo(q, pts, Date.now() + 240000);
   }, 10000);
@@ -1461,7 +1467,7 @@ function msbRow(x, onGone) {
   /* 🛠s93 監査の直し：開いた結果を編集欄と再生成まわりに当てる（開いたとき・追いかけで出来たとき・再生成を断られたとき＝作成中のときの表示を残さない）。
    *   作成中（受付から15分以内）はサーバが regen を0にする＝修正（再生成）・素材を足すは出ない。15分を超えたら（late）tpl と regen が戻る＝手で書ける */
   const mkShow = (r) => {
-    mk = r.making || null;
+    mk = r.making || null; mkNo = null;
     tpl = r.none ? String(r.tpl || '') : '';
     made = body.value = r.none ? '' : String(r.text || '');
     body.readOnly = !!(mk && !tpl);
@@ -1531,8 +1537,9 @@ function msbRow(x, onGone) {
       let add = null;   // 📎s88：足す素材（Plaud の共有URL・トーク履歴の中身・前の分を外す印）
       if (addOn) {
         const talk = [];
-        for (const f of rgFs) talk.push({ name: f.name, text: await f.text() });
+        for (const f of rgFs) { const o = { name: f.name, text: await f.text() }; if (f._r) o.r = f._r; talk.push(o); }   // 🧭s94 B1：相手は選んだ添付だけ
         add = { pl: rgPl.value, talk: talk, clr: rgClr.checked ? 1 : 0 };
+        if (Object.keys(rgPM).length) { const pq = rlPlr(rgPl.value, rgPM); if (pq) add.plr = pq; }   // 🧭s94 B1：選んだ録音だけ
       }
       const r = await api({ api: 'moushiRegen', id: x.id, pendTs: pts, hint: rgHint.value, add: add });
       rgGo.textContent = '再生成中…';
@@ -1540,7 +1547,7 @@ function msbRow(x, onGone) {
       if (+r.plOn === 1) plOn = true;
       rgPoll(String(r.qts || ''), pts, hold, Date.now() + 240000);
     } catch (e) {
-      if (e.data && e.data.open && e.data.open.making) { mk = e.data.open.making; tpl = ''; }   // 🛠s93 再監査 J：作成中で断られた＝描き直さない（本文・小窓の入力を残す）・承認は止める
+      if (e.data && e.data.open && e.data.open.making) { mkNo = e.data.open.making; if (mkNo && !(+mkNo.since > 0)) mkNo = Object.assign({}, mkNo, { since: Date.now() }); }   // 🧭s94 監査 info-4：since が数でなければ「いま」（15分の止めを効かせる＝安全側）／🛠s93 再監査 J：作成中で断られた＝描き直さない（本文・小窓の入力を残す）・承認は止める（🧭s94 D3：mk・tpl は触らない＝欄が空なら型が入る）
       rgBad(e.message);
     }
   });
@@ -1583,6 +1590,32 @@ function pipeOpen(host, btn, label, text) {
  *   🔴CRMQ.rows＝メモリだけ（題名に患者様のお名前が入る＝localStorage・sessionStorage・Cache に入れない）。
  *   2秒ルール＝PJT を押した瞬間に欄を出す・前回の中身（同じ起動の間の一覧）で即座に探せる・10分より古ければ裏で取り直す・失敗は15秒は撃ち直さない */
 const CRMQ = { rows: null, at: 0, fly: null, ng: 0, err: false };
+/* 🧭s94（b223・設計 第2弾 B1）：素材ごとの「相手」の選び方（PC と同じ4択・同じ約束）。既定は「自動」＝何も送らない＝登録の荷物・再生成の add は s93 と同じ。
+ *   選んだときだけ、登録は plr＝[{u, r}]（Plaud の録音ごと）・再生成は talk[i].r と plr を送る。識別子（Drive のファイルID・URL の指紋）はサーバ（b223）が作る
+ *   呼ぶ側は申告があるときだけ rlPlr を呼ぶ（何も選ばなければ部品に触れない＝荷物は s93 と同じ） */
+const RL_V = ['', 'p', 'f', 's'], RL_L = ['自動', 'ご本人', 'ご家族', 'サロン様'], RL_N = '相手を選ぶと、ご本人の発言を申し送りの欄へ入れやすくなります';
+function rlChips(o, k) {
+  const d = pnd('div', 'chips');
+  RL_V.forEach((v, i) => {
+    const on = (o[k] || '') === v, c = pnd('button', 'chip' + (on ? ' on' : ''), RL_L[i]);
+    c.type = 'button';
+    c.setAttribute('aria-pressed', String(on));
+    c.addEventListener('click', () => {
+      if (v) o[k] = v; else delete o[k];
+      Array.prototype.forEach.call(d.children, (n, j) => { n.className = 'chip' + (j === i ? ' on' : ''); n.setAttribute('aria-pressed', String(j === i)); });
+    });
+    d.appendChild(c);
+  });
+  return d;
+}
+function rlUrls(t) { return String(t || '').split(/[\s,、]+/).filter(u => /^https?:\/\//.test(u)); }
+function rlPlaud(h, t, M) {
+  h.textContent = '';
+  const us = rlUrls(t);
+  us.forEach((u, i) => { h.appendChild(pnd('div', 'edit-note', '録音' + (i + 1) + 'の相手')); h.appendChild(rlChips(M, u)); });
+  if (us.length) h.appendChild(pnd('div', 'edit-note', RL_N));
+}
+function rlPlr(t, M) { const o = rlUrls(t).filter(u => M[u]).map(u => ({ u: u, r: M[u] })); return o.length ? o : null; }
 function crmqLoad() {
   if (CRMQ.fly) return CRMQ.fly;
   if (CRMQ.rows && Date.now() - CRMQ.at < 600000) return Promise.resolve(true);
@@ -1802,10 +1835,13 @@ function regBox(reg, opt) {
           const plaudInput = pnd('textarea');
           plaudInput.rows = 2;
           field('Plaud URL', plaudInput);
+          const plR = pnd('div'), plM = {};   // 🧭s94 B1：録音ごとの相手（既定は自動＝荷物に plr を載せない）
+          box.appendChild(plR);
+          plaudInput.addEventListener('input', () => rlPlaud(plR, plaudInput.value, plM));
           const sonotaInput = pnd('textarea');
           sonotaInput.rows = 2;
           field('その他', sonotaInput);
-          if (saved) { plaudInput.value = saved.plaud || ''; sonotaInput.value = saved.sonota || ''; }   // 🧰s83 T-32：控えに無い＝空
+          if (saved) { plaudInput.value = saved.plaud || ''; sonotaInput.value = saved.sonota || ''; if (plaudInput.value) rlPlaud(plR, plaudInput.value, plM); }   // 🧰s83 T-32：控えに無い＝空
           /* 🧹s86（b200・2026-11-25 松原指示⑩）「受診アドバイザー対応あり」（既定は外れ）＝荷物の advNotion（true／false）。Notion CRM へ書くのはエンジン（advNotion を読む）。
            *   控え（pending）から送り直すときは控えの値＝送る値と画面の印を同じに（送っている間は止める） */
           const advWrap = pnd('label', 'edit-check');
@@ -1880,9 +1916,11 @@ function regBox(reg, opt) {
                 pending = { api:'shokai', name:reg.name, apply:reg.apply, type, sex, flag, wari, plaud, sonota, sfp:reg.sfp, rid, advNotion: !!advChk.checked };   // 🧹s86 ⑩
                 if (rebook) pending.rebook = true;
                 if (flag === 'pjt' && crm) pending.crm = crm;   // 📱s85『CRMを選択』（PJT のときだけ）
+                const pq = Object.keys(plM).length ? rlPlr(plaud, plM) : null; if (pq) pending.plr = pq;   // 🧭s94 B1：選んだ録音だけ
               } else if (pending.lite) {
                 /* 🧰s83 T-32：控え（rid と区分だけ）から送り直すときは、お名前・予約申込日は SF の照会、Plaud・その他は今の欄から足す（同じ受付番号） */
                 pending = Object.assign({}, pending, { name: reg.name, apply: reg.apply, plaud, sonota });
+                const pq = Object.keys(plM).length ? rlPlr(plaud, plM) : null; if (pq) pending.plr = pq; else delete pending.plr;   // 🧭s94 B1
                 delete pending.lite; delete pending.h; delete pending.at;
               }
               if (!WARI_KINDS.includes(pending.wari)) { pending = Object.assign({}, pending, { wari }); unlockInputs(); }   // 🏷s87 s86 までの控え（旧スタッフ区分の形）から送り直すときも、いま選んだ割引の種類を載せる・下の lockInputs で割引のチップも止め直す（再監査 minor-B：画面と送る値を食い違わせない）
