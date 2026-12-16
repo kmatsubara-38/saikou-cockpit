@@ -231,6 +231,7 @@ function cacheData(d){
     fee:{through:f.through,kinds:kinds,planned:p&&{ym:p.ym,amounts:p.amounts,send:p.send,pay:p.pay}},
     funnel:counts,days:days?{n:days.n,in8:days.in8,med:days.med}:null},ts=d.stats;
   if(statsOk(ts))out.stats={title:ts.title,unit:ts.unit,asof:ts.asof,rows:ts.rows,foot:ts.foot,note:ts.note};   /* 鏡の直下の数の表も、形どおりの物だけ運ぶ */
+  if(dateString(d.made))out.made=d.made;
   return out;
 }
 function keep(d){try{localStorage.setItem(CK,JSON.stringify({at:Date.now(),d:cacheData(d)}))}catch(e){}}
@@ -253,6 +254,8 @@ function monthString(s){return typeof s==='string'&&YM.test(s)}
 function caption(s){return typeof s==='string'&&s.length>0&&s.length<=40}
 function stringList(a){return Array.isArray(a)&&a.every(function(s){return typeof s==='string'})}
 function nonnegative(n){return int(n)&&n>=0}
+/* 歩みの人数が在るか（お申込みは 1〜2名を 'lt3' で返す約束＝b230） */
+function fuHas(u){return !!u&&(u.apply==='lt3'||(int(u.apply)&&u.apply>0))}
 /* 区分の中の数の表（stats）：形どおりのときだけ描く。形が違っても、ページのほかの所はそのまま出す */
 function shortList(a){return a==null||(stringList(a)&&a.length<=3)}
 function statsOk(s){
@@ -295,11 +298,11 @@ function valid(d){
   }
   if(d.funnel!=null){
     var u=d.funnel;
-    if(!dateString(d.asof)||!nonnegative(u.apply))return false;
+    if(!dateString(d.asof)||!(u.apply==='lt3'||nonnegative(u.apply)))return false;
     if('seen' in u&&!(cnt(u.seen)&&cnt(u.contract)))return false;
   }
   if(d.days!=null&&!(int(d.days.n)&&int(d.days.in8)&&typeof d.days.med==='number'))return false;
-  if(bare&&!((d.funnel&&d.funnel.apply>0)||statsOk(d.stats)))return false;   /* 出す中身が無い鏡は表示しない（形の違う数の表は「無い」と同じ＝それだけでページを止めない） */
+  if(bare&&!(fuHas(d.funnel)||statsOk(d.stats)))return false;   /* 出す中身が無い鏡は表示しない（形の違う数の表は「無い」と同じ＝それだけでページを止めない） */
   return true;
 }
 function sum(a){return a.reduce(function(s,x){return s+x[1]},0)}
@@ -381,9 +384,9 @@ function yearBars(years){
 }
 function addJourney(box,d){
   var fu=d.funnel,S=d.salon;
-  if(!fu||fu.apply<=0)return;
-  if(fu.apply<5||!('seen' in fu)){
-    box.appendChild(el('p','',[S+'からご紹介いただいた方は'+fu.apply+'名です（'+dJ(d.asof,'')+'時点）。']));
+  if(!fuHas(fu))return;
+  if(lt(fu.apply)||fu.apply<5||!('seen' in fu)){
+    box.appendChild(el('p','',[S+'からご紹介いただいた方は'+(lt(fu.apply)?'3名未満':fu.apply+'名')+'です（'+dJ(d.asof,'')+'時点）。']));
     return;
   }
   box.appendChild(el('p','',[S+'からご紹介いただいた方の歩みです（ご紹介'+fu.apply+'名・'+dJ(d.asof,'')+'時点）。']));
@@ -520,7 +523,7 @@ function render(d,staleAt){
   /* 4 区分のカード。区分を持たない（または主の区分が出ない）鏡の歩みは、先頭に独立したカード */
   var cards=$('cards');
   clear(cards);
-  if(fu&&fu.apply>0&&!shown.some(function(i){return kinds[i].main})){
+  if(fuHas(fu)&&!shown.some(function(i){return kinds[i].main})){
     addJourney(addCard(cards,'ご紹介いただいた方の歩み'),d);
   }
   /* 欄を出す区分＝金額のある区分と、まだ金額の無い区分（zero）。並びは鏡のまま */
@@ -577,9 +580,10 @@ function render(d,staleAt){
   var ns=$('notes');clear(ns);
   if(on)ns.appendChild(el('li','',['Feeの金額＝当院がお送りした'+S+'宛のFee明細の合計欄（'+(one?ymJ(first)+'分':ymJ(first)+'分〜'+thJ)+'）。'+(pl?ymJ(pl.ym)+'分は'+(pl.send?dJ(pl.send,by)+'に':'')+'お送りする予定の明細の額で、累計には入れていません。':'')]));
   if(fu&&fu.apply>=5&&('seen' in fu))ns.appendChild(el('li','',['ご紹介の段階別の人数＝当院の顧客管理の'+dJ(d.asof,'')+'時点の数で、紹介元が'+S+'の'+fu.apply+'名。受診＝初診を受けられた方、ご契約＝ご購入のあった方。']));
-  if(on)ns.appendChild(el('li','',[(fu&&fu.apply>0?'ご紹介の人数は'+dJ(d.asof,'')+'時点の数です（ふだんは1日1回、自動で新しくなります）。':'')+'Feeは明細をお送りした月の分まで載ります（いまは'+thJ+'まで）。']));
-  else ns.appendChild(el('li','',[(fu&&fu.apply>0?'ご紹介の人数は'+dJ(d.asof,'')+'時点の数です。ふだんは':'このページの数は、ふだんは')+'1日1回、自動で新しくなります。']));
+  if(on)ns.appendChild(el('li','',[(fuHas(fu)?'ご紹介の人数は'+dJ(d.asof,'')+'時点の数です（ふだんは1日1回、自動で新しくなります）。':'')+'Feeは明細をお送りした月の分まで載ります（いまは'+thJ+'まで）。']));
+  else ns.appendChild(el('li','',[(fuHas(fu)?'ご紹介の人数は'+dJ(d.asof,'')+'時点の数です。ふだんは':'このページの数は、ふだんは')+'1日1回、自動で新しくなります。']));
 
+  if(dateString(d.made))ns.appendChild(el('li','',['このページの内容は'+dJ(d.made,'')+'に更新しました。']));   /* 鏡を作った日（b230） */
   showScope(S);
   $('main').hidden=false;if(drawChart)drawChart();
 }
