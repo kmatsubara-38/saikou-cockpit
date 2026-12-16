@@ -1,3 +1,4 @@
+/* s95（2026-12-16）b228〜b231 の同格化＋ギャバン24の束（右下は業務報告1つ・申し送りの机・タスクの base・予定と月の先取り・動く順・知らせの箱と44px）＋敵対監査の直し（下書きの指紋 dh・nd／gone・自動で開いた紙・⚠ の注記と根拠の確かめ・10件の切れ・送った本文・予定と月の読み直し・圏外の通知・メニューと知らせの箱）。版は sw.js の CACHE（cp-shell-v95）から読む */
 /* b157 R7_pwa Codex gpt-6-astra */
 /* b157 R4_sex Codex gpt-6-astra */
 /* b162 R3_pwa Codex gpt-6-astra */
@@ -210,12 +211,13 @@ function sndBegin(payload) {
 }
 async function api(payload, opt) {   // 📱s85 opt.quiet＝裏の読み（押した札を「送信中」にしない）
   const sndEnd = sndBegin(payload);   // ⚡s72：二度押しはここで止まる（例外 dup）＝送らない
+  if (typeof scWr4 === 'function') scWr4(payload);   // 🧰s95：予定を足す・直す・消す口を送る前に、予定の週と日の控え（メモリ）を捨てる
   let sndOk = false, sndWhy = '';
   const finishBusy = (opt && opt.quiet) ? () => {} : r16BeginBusy();   // 📱s85 監査 minor-1：一覧の先読みで PJT の札が灰色・押せないままにならない
   try {
   const k = localStorage.getItem(LS.KEY);
   if (!k) { showSetup(); throw new Error('合鍵が未設定です'); }
-  metClick(String(payload && payload.api || ''));   // 📊操作＝api名だけを数える（中身は見ない）
+  if (!(opt && opt.pre)) metClick(String(payload && payload.api || ''));   // 📊操作＝api名だけを数える（中身は見ない）。🧰s95：先読み（pre）は操作に数えない
   const M9 = (payload && payload.api === 'home') ? metTake() : null;   // 📊homeの便にだけ同乗＝往復ゼロ増
   const LT9 = (payload && payload.api === 'home') ? latPeek() : null;   // ⚡s72：往復の秒数も同じ便に（met.lt）
   const MT9 = (M9 || LT9) ? Object.assign({}, M9 || {}, LT9 ? { lt: LT9 } : {}) : null;
@@ -260,6 +262,7 @@ async function api(payload, opt) {   // 📱s85 opt.quiet＝裏の読み（押�
   if (M9 && !(j.met && j.met.ok)) metBack(M9);   // 📊本体okでも計測だけ受け取れなかったなら控えは消さない
   if (LT9 && j.met && j.met.lt && j.met.lt.ok) latDrop(j.met.lt.n || 0);   // ⚡s72：受け取ったと言われた件数だけ消す
   sndOk = true;
+  if (payload && payload.api === 'shokai' && j.ok) { try { ptReg4(payload.sfp); } catch (eP) {} }   // 🧰s95：机にその方が居れば「受付」にして追いかける
   return j;
   } catch (eS) { sndWhy = eS && eS.message; if (eS && eS.unknownApi && payload && payload.api === 'pair') sndOk = null; throw eS; } finally {
     finishBusy();
@@ -281,11 +284,16 @@ async function apiPair4(w, r) {
 }
 
 /* ---- エラー/オフライン表示 ---- */
+function noticeText4(b, msg) {
+  clearTimeout(showErr._t);
+  clearTimeout(b._h);
+  b.innerHTML = ''; b.appendChild(pnd('span', 'notice-text', String(msg || '').replace(/Failed to fetch/gi, '電波が届いていません')));
+}
 function showErr(msg) {
   try { metErr(); } catch (e) {}   // 📊エラー率＝削る回と品質監視の数字
   const b = $('errBox');
   if (!b) return;
-  b.textContent = msg;
+  noticeText4(b, msg);
   b.classList.remove('hidden', 'ok');
   clearTimeout(showErr._t);
   showErr._t = setTimeout(() => b.classList.add('hidden'), 8000);
@@ -296,8 +304,7 @@ function showUndo(msg, token, after) {
   if (!token) { showOk(msg); return; }
   const b = $('errBox'); if (!b) return;
   b.classList.remove('hidden'); b.classList.add('ok');
-  b.textContent = '';
-  const sp = document.createElement('span'); sp.textContent = msg; b.appendChild(sp);
+  noticeText4(b, msg);
   const u = document.createElement('button'); u.className = 'chip'; u.style.marginLeft = '10px';
   u.textContent = '元に戻す';
   u.addEventListener('click', async () => {
@@ -314,7 +321,7 @@ function showUndo(msg, token, after) {
 function showOk(msg) {
   const b = $('errBox');
   if (!b) return;
-  b.textContent = msg;
+  noticeText4(b, msg);
   b.classList.remove('hidden');
   b.classList.add('ok');
   clearTimeout(showErr._t);
@@ -326,6 +333,10 @@ function setOffline(off) {
 }
 window.addEventListener('online',  () => {
   setOffline(false);
+  if (!$('view-notif').classList.contains('hidden') && notifRetry4) {
+    loadNotifs();
+    return;
+  }
   // 🔴過去月を表示中に当月の数字で塗り替えない（月は変わらないのに計器だけ動く誤読の防止）
   const sel = document.getElementById('hmSel');
   if (sel && sel.value && typeof loadHomeMonth === 'function') loadHomeMonth(sel.value);
@@ -507,11 +518,18 @@ function stLab4(on) {
   if (on) return;
   try { const s9 = $('chatSheet'); if (s9 && !s9.classList.contains('hidden') && sheetMode4 === 'style') sheetClose(); } catch (e9) {}
 }
-function renderHome(d) {
+function renderHome(d, gaugesOnly = false) {
   try { stLab4(d && d.styleLab); } catch (eS9) {}
   try { dlyBand4(d && d.dly); } catch (eD) {}
-  renderGauges(d);
-  // スケジュール
+  if (hmYm === ymNow()) renderGauges(d);
+  const today = todayYmd();
+  if (!gaugesOnly && scYmd4() === today && scDayKey4 === today && !scPending4) scHome4(d, today);
+  setBadge(d.notifUnread || 0);
+  if (hmYm === ymNow()) $('updatedAt').textContent = (d.updated ? '更新 ' + d.updated : '') + (APP_VER ? ' · ' + APP_VER : '');
+  pqmWarm4();
+}
+function scHome4(d, today) {
+  scDayKey4 = today;
   const ul = $('schedList');
   ul.innerHTML = '';
   const sched = d.sched || [];
@@ -521,71 +539,116 @@ function renderHome(d) {
   // 🔴描き方は schedLi4 に一本化（Meetボタンを片方だけ出す食い違いを作らない・2026-08-02）
   sched.forEach(s => ul.appendChild(schedLi4(s)));
   lastSched = sched;
-  schedApply(schedOpen());   // 🆕開閉状態を再適用（閉時=ヘッダ右の「次の予定」を最新化）
-  scFillLinks4();            // 📹説明文に入らないMeetをあとから埋める（一覧は作り直さない）
-  // 通知バッジ・更新時刻
-  setBadge(d.notifUnread || 0);
-  // 🔴版数は手書きしない（s19のまま固まっていた実害）。実際に動いているService Workerから読む
-  $('updatedAt').textContent = (d.updated ? '更新 ' + d.updated : '') + (APP_VER ? ' · ' + APP_VER : '');
+  scReady4 = !d.schedErr;
+  schedApply(schedOpen());
+  scFillLinks4(today);
 }
 
-/* ==== 🆕2026-07-24 任務A：スケジュール開閉（ブラウザ版cpSchedOpenとは別キー cp_sched_open・既定=開） ====
- * 閉じていても「次の予定1件」（現在時刻以降の最初の非ルーティン予定）をヘッダ右に常時表示。
- * 配線は起動時1回のaddEventListenerのみ（PWAは再初期化ループなし＝二重化しない） */
 const LS_SCHED = 'cp_sched_open';
-let lastSched = [];
+const todayYmd = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+let scOpen4 = false;
+try { scOpen4 = localStorage.getItem(LS_SCHED) === '1'; } catch (e) {}
+let lastSched = [], scReady4 = false, scPending4 = 0, scSeq4 = 0;
+let _scv4 = 'day', scDayKey4 = todayYmd(), scWeekKey4 = '', scWeekSeq4 = 0;
+/* 🧰s95：予定の週と日の控え（メモリだけ・下の scWkGet4／scDayGet4）。起動の前に宣言する（api の入口 scWr4 が使う） */
+let SCW4 = {}, SCD4 = {}, SCG4 = 0, scPre4 = '';
+const SC_TTL4 = 600000, SC_WR4 = /^(schedEvSave|schedEvDelete|calCreate|calMulti|taskEvSave|gyomuCalPut|undo)$/;
 
-function schedOpen() {
-  try { return localStorage.getItem(LS_SCHED) === '1'; } catch (e) { return false; }   /* b157/s56：既定閉（PC と同じ・保存が '1' のときだけ開く） */
+function schedOpen() { return scOpen4; }
+function scLabel4(ymd) {
+  const [y, m, d] = ymd.split('-').map(Number);
+  return m + '/' + d + '（' + '日月火水木金土'[new Date(Date.UTC(y, m - 1, d)).getUTCDay()] + '）';
 }
-function schedNextTxt() {
-  const now = new Date();
-  const cur = now.getHours() * 60 + now.getMinutes();
-  let allday = '';
-  for (const s of lastSched) {
-    if (!s || s.routine) continue;
-    const t = String(s.t || '');
-    const ttl = String(s.title || '').trim();
-    if (t.indexOf('終日') >= 0) { if (!allday) allday = '終日 ' + ttl.slice(0, 18); continue; }
-    const m = t.match(/^(\d{1,2}):(\d{2})/);
-    if (!m) continue;
-    if ((+m[1]) * 60 + (+m[2]) >= cur) return m[1] + ':' + m[2] + ' ' + ttl.slice(0, 18);
+function scUpcoming4(ymd) {
+  const now = new Date(Date.now() + 9 * 3600e3);
+  const today = now.toISOString().slice(0, 10);
+  const cur = ymd === today ? now.getUTCHours() * 60 + now.getUTCMinutes() : -1;
+  if (ymd < today || !scReady4 || ymd !== scDayKey4) return [];
+  const rows = [];
+  lastSched.forEach((s, i) => {
+    const m = String(s.t || '').match(/^(\d{1,2}):(\d{2})/);
+    if (!m) return;
+    const at = +m[1] * 60 + +m[2];
+    if (at > cur) rows.push({ s, at, time: m[0], i });
+  });
+  return rows.sort((a, b) => a.at - b.at);
+}
+function scPreview4(rows) {
+  const box = $('scPreview');
+  if (!box) return;
+  box.innerHTML = '';
+  for (const { s, time, i } of rows.slice(0, 3)) {
+    const li = pnd('li');
+    li.append(pnd('span', 't', time), pnd('span', 'title', s.title || ''));
+    const row = $('schedList').children[i];
+    const meet = row && row.querySelector('.mt');
+    if (meet) li.appendChild(meet.cloneNode(true));
+    box.appendChild(li);
   }
-  return allday;
+  box.classList.toggle('hidden', !rows.length);
 }
 function schedApply(open) {
   const b = $('schedList'), c = $('schedChev'), n = $('schedNext');
   if (!b) return;   // 旧キャッシュHTML対策のnullガード
-  b.classList.toggle('hidden', !open);
+  scOpen4 = open;
+  const ymd = scYmd4(), today = ymd === todayYmd(), wk = open && _scv4 === 'week';
+  const head = $('schedHead'), label = scLabel4(ymd), st = head && head.querySelector('.sched-title'), card = $('schedCard'), wkb = $('scWk');   // 古い殻の HTML（見出しの器が無い）でも止まらない
+  if (st) st.textContent = today ? '今日のスケジュール' : label + 'のスケジュール';
+  if (head) head.setAttribute('aria-expanded', String(open));
+  if (card) card.classList.toggle('sc-closed', !open);
+  b.classList.toggle('hidden', !open || wk);
+  if (wkb) wkb.classList.toggle('hidden', !wk);
   if (c) c.style.transform = open ? '' : 'rotate(-90deg)';
+  const rows = open ? [] : scUpcoming4(ymd);
+  scPreview4(rows);
   if (n) {
-    if (open) { n.classList.add('hidden'); n.textContent = ''; }
-    else {
-      const t = schedNextTxt();
-      n.textContent = t ? '次 ' + t : '本日これ以降の予定なし';
-      n.classList.remove('hidden');
-    }
+    n.classList.toggle('hidden', open);
+    const next = rows.find(x => !x.s.routine) || rows[0];
+    const allDay = !open && today && !next && lastSched.find(s => !s.routine && String(s.t).includes('終日'));
+    if (open) n.textContent = '';
+    else if (!scReady4 || ymd !== scDayKey4) n.textContent = b.textContent.trim();
+    else if (!today) n.textContent = label + ' ' + lastSched.length + '件';
+    else if (allDay) n.textContent = '次 終日 ' + String(allDay.title || '').slice(0, 18);
+    else n.textContent = next ? '次 ' + next.time + ' ' + String(next.s.title || '').slice(0, 18) : '本日これ以降の予定なし';
+  }
+  clearTimeout(schedApply.timer);
+  if (!open && today && rows.length) {
+    const now = Date.now();
+    const wait = rows[0].at * 60000 - (now + 9 * 3600e3) % 86400000;
+    schedApply.timer = setTimeout(() => schedApply(schedOpen()), Math.max(1, wait + 50));
   }
 }
 if ($('schedHead')) {
   const schedTgl = () => {
-    const open = $('schedList') ? $('schedList').classList.contains('hidden') : true;   // 閉→開／開→閉
+    const open = $('schedHead').getAttribute('aria-expanded') !== 'true';
+    if (_scv4 === 'week') {
+      $('scD').value = open ? scWeekKey4 : scDayKey4;
+      scCalLink4();
+    }
     schedApply(open);
     try { localStorage.setItem(LS_SCHED, open ? '1' : '0'); } catch (e) {}
   };
   $('schedHead').addEventListener('click', schedTgl);
-  $('schedHead').addEventListener('keydown', ev => { if (ev.key === 'Enter') schedTgl(); });
+  $('schedHead').addEventListener('keydown', ev => {
+    if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); schedTgl(); }
+  });
 }
 
-async function loadHome() {
+async function loadHome(gaugesOnly = false) {
   const cached = readCache(LS.HOME);
-  if (cached) renderHome(cached);           // まずキャッシュを即描画
+  if (cached) renderHome(cached, gaugesOnly);
+  if (!gaugesOnly) setTimeout(ptPre4, 600);   // 🧰s95 起動と同時に、患者様タブの机も裏で読み始める（1回だけ・下の scPre4Go は読めなかった時のもう1回）
   try {
     const d = await api({ api: 'home' });
     if (!d.schedErr) saveCache(LS.HOME, d);   // 🔴読めなかった中身を保存すると次回も"予定なし"が出続ける
-    renderHome(d);
+    renderHome(d, gaugesOnly);
+    if (!d.schedErr) SCD4[todayYmd()] = { items: d.sched || [], at: Date.now(), g: SCG4 };   // 🧰s95：今日へ戻る日送りは往復0（メモリだけ）
+    scPre4Go();
   } catch (e) {
-    if (!cached) $('schedList').innerHTML = '<li class="muted">取得失敗</li>';
+    if (!gaugesOnly && !cached && scYmd4() === todayYmd() && !scPending4 && !scReady4) {
+      $('schedList').innerHTML = '<li class="muted">取得失敗</li>';
+      schedApply(schedOpen());
+    }
     showErr(e.message);
   } finally {
     setSkeleton(false);
@@ -593,16 +656,24 @@ async function loadHome() {
 }
 
 /* 🆕月セレクタ：当月=既存{api:'home'}経路そのまま／過去月={api:'homeMonth', ym}（計器のみ差替・リロードなし） */
-async function loadHomeMonth() {
+async function loadHomeMonth(gaugesOnly = false) {
   const seq = (loadHomeMonth._seq = (loadHomeMonth._seq || 0) + 1);   // 連打ガード＝最後の要求だけ描画（古い応答の後着上書きを防止）
   hmSelSync();
-  if (hmYm === ymNow()) { setSkeleton(true); await loadHome(); return; }
+  if (hmYm === ymNow()) { setSkeleton(true); await loadHome(gaugesOnly === true); return; }
+  const ym0 = hmYm, mo = moGet4(ym0);
+  if (mo && mo.d) {   // 🧰s95：控えがあれば往復0で描く。🩺s95 監査の直し：別の日に取った控えは、どの月でも裏で1回最新に（同じ日に取った物は取り直さない）
+    renderGauges(mo.d);
+    $('updatedAt').textContent = ymLabel(ym0) + 'の実績' + (mo.day !== todayYmd() ? '（' + mo.day.slice(5).replace('-', '/') + ' 時点）' : '');
+    if (mo.day === todayYmd()) return;
+    try { const d = await api({ api: 'homeMonth', ym: ym0 }, { quiet: 1 }); moPut4(ym0, d); if (seq === loadHomeMonth._seq && hmYm === ym0 && JSON.stringify(d) !== JSON.stringify(mo.d)) { renderGauges(d); $('updatedAt').textContent = ymLabel(ym0) + 'の実績'; } else if (seq === loadHomeMonth._seq) $('updatedAt').textContent = ymLabel(ym0) + 'の実績'; } catch (e) {}
+    return;
+  }
   setSkeleton(true);
   try {
     const d = await api({ api: 'homeMonth', ym: hmYm });
+    moPut4(ym0, d);
     if (seq !== loadHomeMonth._seq) return;
     renderGauges(d);
-    $('schedList').innerHTML = '<li class="muted">スケジュールは当月表示のみ（' + esc(ymLabel(hmYm)) + 'の計器を表示中）</li>';
     $('updatedAt').textContent = ymLabel(hmYm) + 'の実績';
   } catch (e) {
     if (seq !== loadHomeMonth._seq) return;
@@ -615,6 +686,17 @@ async function loadHomeMonth() {
     if (seq === loadHomeMonth._seq) setSkeleton(false);
   }
 }
+/* 🧰s95（PC b229 と同じ考え）：月の数字の控え＝端末 cpMo4_<月>（中身は店の名前と数・報酬は差分と率だけ＝お客様のお名前は入らない）。今月は置かない（home の控えのまま） */
+function moGet4(ym) { try { const v = JSON.parse(localStorage.getItem('cpMo4_' + ym) || 'null'); return v && v.d && !moBad4(v.d) ? v : null; } catch (e) { return null; } }   // 🩺s95：前の版が置いた失敗の形は使わない
+function moBad4(d) { const f = d.refer || {}, u = d.uri || {}; return !!(f.err || f.missing || f.legacy || u.err || u.sfErr || u.mirStale); }   // 🩺s95 監査の直し（major）：取れなかった・古い写しの形は置かない
+function moUri4(u) { if (!u || typeof u !== 'object') return u; const o = Object.assign({}, u); delete o.salary; delete o.salaryNet; delete o.salYear; return o; }   // 報酬の実額は端末に置かない（差分と率だけ）
+function moPut4(ym, d) {
+  if (!d || !d.ok || ym >= ymNow()) return;
+  if (moBad4(d)) { try { localStorage.removeItem('cpMo4_' + ym); } catch (e) {} return; }
+  d = Object.assign({}, d, { uri: moUri4(d.uri) });
+  try { localStorage.setItem('cpMo4_' + ym, JSON.stringify({ day: todayYmd(), d: { ok: true, ym: d.ym, ymKey: d.ymKey, isCur: false, refer: d.refer, uri: d.uri } })); } catch (e) {}
+}
+function moPre4() { const ym = ymShift(ymNow(), -1), mo = moGet4(ym); if (mo && mo.day === todayYmd()) return; api({ api: 'homeMonth', ym }, { quiet: 1, pre: 1 }).then(d => moPut4(ym, d)).catch(() => {}); }
 /* 月セレクタ＝プルダウン（2026-07-27 松原指示）。2024-01 */
 function hmSelFill() {
   const sel = $('hmSel');
@@ -634,7 +716,7 @@ function hmSelSync() {
 }
 if ($('hmSel')) {
   hmSelFill();
-  $('hmSel').addEventListener('change', () => { hmYm = $('hmSel').value || ymNow(); loadHomeMonth(); });
+  $('hmSel').addEventListener('change', () => { hmYm = $('hmSel').value || ymNow(); loadHomeMonth(true); });
 }
 
 /* ==== 通知 ==== */
@@ -644,10 +726,14 @@ function setBadge(n) {
   b.classList.toggle('hidden', !n);
 }
 
-function renderNotifs(d) {
+let notifRetry4 = false, notifSeq4 = 0;
+const notifSending4 = new Set();
+function renderNotifs(d, cached = false) {
   const box = $('notifList');
   box.innerHTML = '';
   const items = d.items || [];
+  const lite = cached || items.some(it => it.lite);
+  $('btnReadAll').classList.toggle('hidden', lite);
   setBadge(d.unread || 0);
   if (d.nodb || d.missing) {
     box.innerHTML = '<div class="muted pad">⚠️ 通知の保管先が見つかりません（承認待ちが埋もれている可能性があります）</div>';
@@ -659,15 +745,15 @@ function renderNotifs(d) {
     // ステータス値はコックピット側と同じ日本語（未読/既読/完了）
     div.className = 'notif' + (it.status === '未読' || it.status === '' || it.status == null ? ' unread' : '');
     const actions = [];
-    if (it.needAction && it.status !== '完了' && it.refTs) {
+    if (!lite && it.needAction && it.status !== '完了' && it.refTs && !notifSending4.has(String(it.refTs))) {
       actions.push(`<button class="btn btn-small btn-approve" data-act="approve" data-ref="${escAttr(it.refTs || '')}">承認</button>`);
     }
-    if (it.status === '未読' || it.status === '' || it.status == null) {
+    if (!lite && (it.status === '未読' || it.status === '' || it.status == null)) {
       actions.push(`<button class="btn btn-small" data-act="read" data-ts="${escAttr(it.ts || '')}">既読</button>`);
     }
     div.innerHTML =
       `<div class="notif-head"><span>${esc(it.kind || '')}</span><span>${esc(it.date || '')}</span></div>` +
-      `<div class="notif-title">${esc(it.title || '')}</div>` +
+      (lite ? '<div class="notif-title skel" aria-busy="true"></div>' : `<div class="notif-title">${esc(it.title || '')}</div>`) +
       `<div class="notif-body">${esc(it.body || '')}</div>` +
       (actions.length ? `<div class="notif-actions">${actions.join('')}</div>` : '');
     box.appendChild(div);
@@ -679,9 +765,19 @@ $('notifList').addEventListener('click', async ev => {
   if (!btn) return;
   /* 🔒申し送り承認＝SF書込（外部反映）なので楽観化しない＝従来どおりサーバ確認 */
   if (btn.dataset.act === 'approve') {
+    const title = btn.closest('.notif').querySelector('.notif-title').textContent;
+    const ref = btn.dataset.ref;
+    if (notifSending4.has(ref) || !window.confirm('「' + title + '」を承認して Salesforce へ送ります（取り消せません）')) return;
     btn.disabled = true;
-    try { await api({ api: 'approve', refTs: btn.dataset.ref }); await loadNotifs(true); }
-    catch (e) { btn.disabled = false; showErr(e.message); }
+    notifSending4.add(ref);
+    try {
+      const r = await api({ api: 'approve', refTs: btn.dataset.ref });
+      showOk(String(r.msg || '送信済み').replace(/[\r\n]+/g, ' '));
+      const result = document.querySelector('#errBox .notice-text');
+      if (result) result.style.whiteSpace = 'nowrap';
+      await loadNotifs(true);
+    } catch (e) { btn.disabled = false; showErr(e.message); }
+    finally { notifSending4.delete(ref); }
     return;
   }
   /* ⚡第4手のPWA同格化：既読は押した瞬間に薄くなる→失敗なら戻して理由を言う */
@@ -710,14 +806,29 @@ $('btnReadAll').addEventListener('click', async () => {
 });
 
 async function loadNotifs(force) {
-  const cached = readCache(LS.NOTIF);
-  if (cached && !force) renderNotifs(cached);
+  const seq = ++notifSeq4, cached = readCache(LS.NOTIF);
+  const unavailable = () => {
+    notifRetry4 = true;
+    if (!cached || !(cached.items || []).length) {
+      $('btnReadAll').classList.add('hidden');
+      $('notifList').replaceChildren(pnd('div', 'muted pad', '電波が戻ったら自動で出します'));
+    } else {   // 🩺s95 監査の直し：控え（骨組み）があっても黙らない＝一覧の上に1行（控えは端末に題名を置かないので骨組みのまま）
+      const L = $('notifList');
+      if (L && !L.querySelector('.nf-off4')) L.prepend(pnd('div', 'muted pad nf-off4', '電波が戻ったら自動で出します'));
+    }
+  };
+  if (cached && !force) renderNotifs(cached, true);
+  if (!navigator.onLine) { unavailable(); return; }
+  notifRetry4 = false;
   try {
     const d = await api({ api: 'notifs' });
+    if (seq !== notifSeq4) return;
     saveCache(LS.NOTIF, d);
     renderNotifs(d);
   } catch (e) {
-    if (!cached) $('notifList').innerHTML = '<div class="muted pad">取得失敗</div>';
+    if (seq !== notifSeq4) return;
+    if (!navigator.onLine || /Failed to fetch|通信できません/i.test(e.message)) unavailable();
+    else if (!cached) $('notifList').innerHTML = '<div class="muted pad">取得失敗</div>';
     showErr(e.message);
   }
 }
@@ -740,7 +851,7 @@ async function sendKintai() {
   try {
     const d = await api({ api: 'kintaiFree', text });
     out.className = 'result ok';
-    out.textContent = '✅ ' + (d.msg || '勤怠を記録しました');   // 確定内容はクリアせず画面に残す（読み返し用）
+    out.textContent = '✅ ' + String(d.msg || '勤怠を記録しました').replace(/^(?:\s*✅\s*)+/, '');   // 確定内容はクリアせず画面に残す（読み返し用）
     $('ktText').value = '';
     renderZangyo(d.fields || null);   // 🆕残業ありならテンプレプレビュー＋承認ボタン表示
   } catch (e) {
@@ -815,7 +926,7 @@ if ($('btnZhoSend')) $('btnZhoSend').addEventListener('click', async () => {   /
     if (!tx) { res.className = 'result ng'; res.textContent = '本文が空です'; btn.disabled = false; return; }
     const d = await api({ api: 'zangyoReport', payload: Object.assign({}, zhoFields, { text: tx, base: zhoBase }) });
     res.className = 'result ok';
-    res.textContent = '✅ ' + (d.msg || 'Slackへ送信しました');
+    res.textContent = '✅ ' + String(d.msg || 'Slackへ送信しました').replace(/^(?:\s*✅\s*)+/, '');
     btn.textContent = '送信済み';
   } catch (e) {
     res.className = 'result ng';
@@ -1167,7 +1278,10 @@ function regDraftControls(reg) {
  *   🔴送れたときは、その行を一覧から消す（鏡は次の更新で追いつく）。r2：すでに書かれていた（filled）ときは本文を残して送信だけ止める。
  *   🔴r2：直した本文があるときの🤖押し直しは確認してから／承認待ちの下書きを出したときは、その ts（pendTs）を送信に添える。 */
 function msbWriting(host) {
-  return [...host.querySelectorAll('textarea')].some(t => String(t.value || '').trim() || (t.parentNode && t.parentNode.style && t.parentNode.style.display !== 'none'));   // 🛠s93 監査の直し：開いている行（空の作成中の欄も）は書きかけ
+  return [...host.querySelectorAll('textarea')].filter(t => {   // 🩺s95 監査の直し（critical）：机が自動で開いた紙で、出した本文のまま（何も打っていない）は書きかけに数えない／送れずに読み直す紙（gone）も数えない
+    const cd = t.closest ? t.closest('.pcard') : null;
+    return !(cd && cd.dataset && (cd.dataset.gone === '1' || (cd.dataset.auto === '1' && t.value === t.defaultValue)));
+  }).some(t => String(t.value || '').trim() || (t.parentNode && t.parentNode.style && t.parentNode.style.display !== 'none'));   // 🛠s93 監査の直し：開いている行（空の作成中の欄も）は書きかけ
 }
 /* 🛠s93（b222・設計 第1弾 B2）：作成中の文＝サーバが組んだ部品（making の m1＋経過分＋m2）。受付から15分を超えたら late（通知センターの案内）に変える＝追いかけも止める（PC の mkc と同じ） */
 function msbMkMsg(m) {
@@ -1178,6 +1292,7 @@ async function msbLoad(force) {
   const host = $('msbHost');
   if (!host) return;
   if (msbWriting(host)) return;
+  if (PTOK4 !== false) { await ptLoad4(host, force); if (PTOK4 !== false) return; }   // 🧰s95：机（ptDesk）が在るサーバでは机。無いサーバ（b226 まで）は下の今までの一覧
   if (force || !host.firstChild) host.replaceChildren(pnd('div', 'muted', '📝 初診・申し送り空欄を読込中…'));
   try {
     const r = await api({ api: 'moushiBlank' });
@@ -1187,6 +1302,176 @@ async function msbLoad(force) {
     if (msbWriting(host)) return;
     host.replaceChildren(pnd('div', 'muted', '📝 初診・申し送り空欄を読み込めませんでした：' + e.message));
   }
+}
+/* ════════ 🧰s95（PC の患者様ページ b228 と同じ1往復）申し送りの「机」 ════════
+ *   口＝{api:'ptDesk'}（これから初診の方を受診が近い順・いまの段・承認待ちの下書きごと＝近い14名まで）。登録のあとの追いかけ＝{api:'ptLine'}（外部通信0）。
+ *   開く・直す・再生成・承認は今までの行（msbRow）をそのまま使う＝判定を2つ作らない。下書きが載っている方は開くのに往復0。承認は1手＋確認・確認のあとは返事を待たずに次の方へ（送るのは1件ずつ順番）。
+ *   🔒お名前と本文は画面のメモリ（PTD4）だけ＝端末の保存領域に置かない。口を知らないサーバ（unknown_api）なら PTOK4=false で今までの一覧へ。 */
+let PTD4 = null, PTOK4 = null, PTP4 = 0, PTT4 = 0, MSQ4 = Promise.resolve();
+const PTL4 = { wait: ['受付', ''], move: ['転記中', ''], make: ['作成中', ''], reg: ['下書きなし', ''], hold: ['確かめが要ります', 'ng'], pend: ['承認待ち', 'go'], send: ['送信中…', 'go'], done: ['承認済み', 'ok'], none: ['未登録', 'go'], stop: ['止まりました', 'ng'] };
+function msq4(fn) { const p = MSQ4.then(fn, fn); MSQ4 = p.catch(() => {}); return p; }   // 申し送りの送信は1件ずつ順番に（サーバが1件ずつしか書けない）
+function ptSt4(o) { return o && o.ok && !o.none ? 'pend' : o && o.making ? 'make' : o && o.ok ? 'reg' : 'hold'; }
+/* 🩺s95 監査の直し（minor）：書きかけの紙がある間に届いた机は PTD4.nx に置くだけ（画面につながっている PTD4 を差し替えない＝次の方へ・人数・追いかけが止まらない）。
+ *   紙を閉じた・↻・開き直したときに ptNx4 で描く。この画面で登録したばかりの方・送れなかった印（pv）・送った本文（sent）は引き継ぐ */
+function ptMerge4(r) {
+  const old = {}; ((PTD4 && PTD4.rows) || []).forEach(x => { old[x.id] = x; });
+  r.rows = (r.rows || []).map(x => { const o = old[x.id]; if (!o) return x; if (o.q && o.q.me && x.st === 'none') return o; if (o.pv && !x.pv) x.pv = o.pv; if (o.sent && !x.sent) x.sent = o.sent; return x; });   // この画面で登録したばかりの方は、鏡が追いつくまで受付のまま
+  return r;
+}
+function ptNx4(host) {
+  if (!PTD4 || !PTD4.nx || !host || msbWriting(host)) return false;
+  const r = PTD4.nx; PTD4.nx = null; PTD4 = ptMerge4(r);
+  host.replaceChildren(ptCard4(r));
+  return true;
+}
+async function ptLoad4(host, force) {
+  if (PTD4 && PTD4.nx && ptNx4(host)) { if (!force) return; }
+  else if (PTD4 && !host.querySelector('.ptd4')) host.replaceChildren(ptCard4(PTD4));   // 前に読んだ物を0秒で
+  if (!PTD4 && (!PTP4 || !host.firstChild)) host.replaceChildren(pnd('div', 'muted', '📝 申し送りの机を読込中…'));   // 裏の先読み（ptPre4）の最中に開いたときも、押した瞬間に出す
+  if (PTP4 || (!force && PTD4 && Date.now() - Math.max(PTD4.t || 0, (PTD4.nx && PTD4.nx.t) || 0) < 60000)) return;
+  PTP4 = 1;
+  try {
+    const r = await api({ api: 'ptDesk' }, { quiet: 1 });
+    if (!r || !Array.isArray(r.rows)) { PTOK4 = false; return; }   // 机の形で返ってこない（机を知らないサーバ・古い返事）＝今までの一覧で出す
+    PTOK4 = true;
+    r.t = Date.now();
+    if (PTD4 && msbWriting(host)) { PTD4.nx = r; return; }   // 書きかけ・開いている行があるときは描き直さない（紙を閉じたとき・↻ で新しい机）
+    PTD4 = ptMerge4(r);
+    host.replaceChildren(ptCard4(r));
+  } catch (e) {
+    if (e && e.unknownApi) { PTOK4 = false; return; }
+    if (msbWriting(host)) return;
+    if (PTD4) showErr('申し送りの机を読み直せませんでした：' + e.message);
+    else host.replaceChildren(pnd('div', 'muted', '📝 申し送りの机を読み込めませんでした：' + e.message + '（患者様タブを開き直すと読み直します）'));
+  } finally { PTP4 = 0; }
+}
+/* 🧰s95 患者様タブを押す前に、机を裏で1回だけ読んでおく（読むだけ・画面のメモリだけ＝端末に置かない・操作に数えない）。ホームが出て手が空いたあと、この画面の間に1回（scPre4Go）。
+ *   読んでいる最中にタブが開いていたら、届いたときにそこへ描く。読めなかったときに開いて待っていたら、ふつうの道（msbLoad）で読み直す */
+async function ptPre4() {
+  if (PTD4 || PTP4 || PTOK4 === false) return;
+  PTP4 = 1;
+  try {
+    const r = await api({ api: 'ptDesk' }, { quiet: 1, pre: 1 });
+    if (r && Array.isArray(r.rows)) { PTOK4 = true; r.t = Date.now(); PTD4 = r; }
+  } catch (e) { if (e && e.unknownApi) PTOK4 = false; }
+  PTP4 = 0;
+  const host = $('msbHost'); if (!host || !host.firstChild) return;
+  if (PTD4) host.replaceChildren(ptCard4(PTD4)); else msbLoad();
+}
+function ptCnt4(rows) { const c = { pend: 0, soon: 0, none: 0, cut: 0 }; rows.forEach(x => { const h = x.st === 'hold' && x.cut; if (x.st === 'pend' || h) { c.pend++; if (h) c.cut++; if (x.gap < 2) c.soon++; } if (x.st === 'none') c.none++; }); return c; }   // 🩺s95 監査の直し：10件で切れて開けない方（hold＋cut）も承認待ちに数える（PC b228 の ptN・サーバの cpPtCnt_ と同じ）
+function ptPill4(x) {   // 🩺s95：送れなかった方は「送れませんでした」・作成中が15分を超えたら「時間がかかっています」（PC b228 の ptRow と同じ言葉）
+  const lt = x.st === 'make' && x.q && Date.now() - x.q.ts > 9e5, L = x.pv ? ['送れませんでした', 'ng'] : lt ? ['時間がかかっています', 'ng'] : (PTL4[x.st] || ['—', '']);
+  return pnd('span', 'ppill pt4' + (L[1] ? ' ' + L[1] : ''), L[0] + (x.st === 'make' && x.q && !lt && !x.pv ? ' ' + Math.max(0, Math.floor((Date.now() - x.q.ts) / 60000)) + '分' : ''));
+}
+function ptCard4(r) {
+  const c = pnd('div', 'psec ptd4'), rows = r.rows || [];
+  const h = pnd('div', 'psh', '📝 申し送りの机'), cnt = pnd('span', 'plc');
+  const setCnt = () => { const k = ptCnt4(rows), s = [k.cut ? 'うち' + k.cut + '名は通知センターから' : '', k.soon ? '今日・明日 ' + k.soon + '名' : ''].filter(Boolean).join('・'); cnt.textContent = '　承認待ち ' + k.pend + '名' + (s ? '（' + s + '）' : '') + (k.none ? '・未登録 ' + k.none + '名' : '') + '　' + (r.at || ''); };
+  r.cnt4 = setCnt; setCnt(); h.appendChild(cnt);
+  const rb = pnd('button', 'pmini', '↻'); rb.type = 'button'; rb.setAttribute('aria-label', '取り直す');
+  rb.addEventListener('click', ev => { ev.stopPropagation(); const host = $('msbHost'); if (host && msbWriting(host)) { cnt.textContent = '　書きかけ・開いている方があるので読み直していません（閉じたあとで）'; return; } msbLoad(true); });
+  h.appendChild(rb);
+  const chev = pnd('span', 'accv', '▾'); h.appendChild(chev);
+  h.style.cursor = 'pointer'; h.setAttribute('role', 'button'); h.tabIndex = 0;
+  let open = msbOpenGet();
+  const paint = () => { Array.from(c.children).forEach(ch => { if (ch !== h && ch.style) ch.style.display = open ? '' : 'none'; }); chev.style.transform = open ? 'none' : 'rotate(-90deg)'; h.setAttribute('aria-expanded', open ? 'true' : 'false'); };
+  const tgl = () => { open = !open; msbOpenSet(open); paint(); };
+  h.addEventListener('click', tgl);
+  h.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); tgl(); } });
+  c.appendChild(h);
+  if (r.msg) c.appendChild(pnd('div', 'muted', r.msg));
+  if (!rows.length) c.appendChild(pnd('div', 'muted', 'これから初診の方はいません'));
+  let d0 = '';
+  rows.forEach(x => { x.t0 = x.t0 || r.t || Date.now(); if (x.day !== d0) { d0 = x.day; c.appendChild(pnd('div', 'ptday4', d0 || '—')); } c.appendChild(ptRow4(x)); });   // t0＝この方の下書き（x.o）を読んだ時刻（60秒より古ければ開くときに読み直す）
+  paint();
+  const f = rows.filter(x => x.st === 'pend' && x.o && x.o.ok && x.el && x.el.open4)[0];
+  if (f) f.el.open4();   // いちばん近い承認待ちの方の紙を開いておく（下書きは届いている＝往復0）
+  ptTick4();
+  return c;
+}
+function ptRow4(x) {
+  let c;
+  const v = /^(pend|make|reg|hold|send)$/.test(x.st) || (x.st === 'stop' && x.o && x.o.ok && !x.o.none);
+  if (v) c = msbRow({ id: x.id, name: x.name, first: x.time || '—', salon: x.salon, kubun: x.kubun }, (t) => ptGone4(x, t), x.o && x.o.ok ? x.o : null, {
+    next: () => ptNext4(x),
+    fresh: () => !!(x.o && x.t0 && Date.now() - x.t0 < 60000),   // 🩺s95 監査の直し（critical）：机で届いた下書きは60秒以内だけ使う（古ければ開くときに読み直す）
+    pv: x.pv || null,
+    fail: (m, vb) => { x.pv = [m, vb]; const h4 = c.querySelector('h4 .pt4'); if (h4) h4.replaceWith(ptPill4(x)); },   // 送れなかった＝札を「送れませんでした」に（送ろうとした文は画面のメモリだけ）
+    clr: () => { if (!x.pv) return; x.pv = 0; const h4 = c.querySelector('h4 .pt4'); if (h4) h4.replaceWith(ptPill4(x)); },
+    gone: () => { x.o = null; x.t0 = 0; ptSet4(x, 'hold'); const host = $('msbHost'); if (host) msbLoad(true); },   // ほかで承認・外した（gone）＝行を確かめが要りますにして机を読み直す
+    shut: () => { const host = $('msbHost'); if (host) setTimeout(() => ptNx4(host), 0); }   // 紙を閉じた＝書きかけの間に届いた机（PTD4.nx）があれば描く
+  });
+  else {
+    c = pnd('div', 'pcard');
+    const hh = pnd('h4'); hh.appendChild(document.createTextNode((x.time || '—') + '　' + (x.name || '')));
+    if (x.kubun) hh.appendChild(pnd('span', 'ppill' + (x.kubun === 'PJT' ? ' ok' : ''), x.kubun));
+    c.appendChild(hh);
+    if (x.salon) c.appendChild(pnd('div', 'pmeta', '紹介元 ' + x.salon));
+  }
+  const h4 = c.querySelector('h4'); if (h4) h4.appendChild(ptPill4(x));
+  const nt = (m, bad) => { const d = pnd('div', 'edit-note' + (bad ? ' ptng4' : ''), m); d.style.whiteSpace = 'pre-line'; c.appendChild(d); };
+  if (x.st === 'wait' || x.st === 'move') nt('受付 ' + ((x.q && x.q.at) || '') + '　分析シートへ転記しています（ふつうは1分以内）。終わると、申し送りの下書きづくりへ自動で進みます');
+  else if (x.st === 'stop') nt('🔴 ' + ((x.q && x.q.at) || '') + ' の登録が止まりました：' + ((x.q && x.q.why) || '理由が記録されていません') + (x.reg ? '\n下の欄からやり直せます' : ''), true);
+  else if (x.st === 'done') {   // 🩺s95（PC b228 と同じ）：送った本文（sent・Salesforce の写しが追いつくまではサーバの控え）を出す。どちらも無いときはサーバの1行（nb）
+    if (x.sent) { nt('承認済みです（Salesforce に送ってあります）'); nt(String(x.sent)); }
+    else nt(x.nb ? String(x.nb) : '承認済みです（Salesforce に送ってあります）');
+  }
+  else if (x.st === 'hold' && x.o && !x.o.ok && x.o.msg) nt(String(x.o.msg), true);
+  if (!v && x.pv) { nt(String(x.pv[0] || ''), true); nt(String(x.pv[1] || '')); }   // 送れなかった方の理由と送ろうとした文（紙の無い行でも消さない）
+  if (x.reg && !/^(wait|move|done|send)$/.test(x.st)) c.appendChild(regBox(x.reg, Object.assign({ noDraft: true }, (x.reg.sex === undefined && x.reg.sfp) ? { peek: () => api({ api: 'cvPeek', url: x.reg.sfp }) } : {})));
+  x.el = c; c.dataset.pt = String(x.id || '').slice(0, 15);
+  return c;
+}
+/* 段が変わった＝その方の行だけを作り直す（開閉の状態は引き継ぐ）・数を直す */
+function ptSet4(x, st) {
+  x.st = st;
+  const old = x.el; if (!old || !old.isConnected) return;
+  const nw = ptRow4(x); nw.style.display = old.style.display; old.replaceWith(nw);
+  if (PTD4 && PTD4.cnt4) PTD4.cnt4();
+  ptTick4();
+}
+function ptGone4(x, t) { x.st = 'done'; x.o = null; x.cut = 0; x.pv = 0; if (t) x.sent = String(t); if (PTD4 && PTD4.cnt4) PTD4.cnt4(); }   // 🩺s95：送った本文は画面のメモリにだけ（次の机で写しが追いつくまで使う）
+/* 承認の確認のあと＝返事を待たずに、次の承認待ちの方（下書きが届いている方）を開いてそこへ */
+function ptNext4(x) {
+  if (!PTD4) return;
+  const L = PTD4.rows, i = L.indexOf(x), nx = L.slice(i + 1).concat(L.slice(0, Math.max(0, i))).filter(y => y !== x && y.st === 'pend' && y.el && y.el.isConnected && y.el.open4)[0];
+  if (!nx) return;
+  nx.el.open4();
+  try { nx.el.scrollIntoView({ block: 'start', behavior: 'instant' }); } catch (e) {}
+}
+/* 登録したあとの追いかけ＝転記中は8秒ごと（ptLine・外部通信0）・作成中は20秒ごと（moushiRegenPeek の mk:＝外部通信0・開いている行はその行が追う）。受付から20分で止める */
+function ptTick4() {
+  clearTimeout(PTT4);
+  if (!PTD4) return;
+  const L = PTD4.rows.filter(x => /^(wait|move|make)$/.test(x.st) && x.q && Date.now() - x.q.ts < 12e5 && x.el && x.el.isConnected);
+  if (!L.length) return;
+  PTT4 = setTimeout(() => {
+    if (!document.hidden) L.forEach(x => {
+      if (x.op || !x.el.isConnected) return;
+      if (x.st === 'make') {
+        const ta = x.el.querySelector('textarea'); if ((ta && ta.parentNode && ta.parentNode.style.display !== 'none') || !(x.o && x.o.making)) return;
+        x.op = 1;
+        api({ api: 'moushiRegenPeek', qts: String(x.o.making.since), pendTs: 'mk:' + x.id }, { quiet: 1, pre: 1 }).then(o => { x.op = 0; if (o && !o.wait) { x.o = o; x.t0 = Date.now(); ptSet4(x, ptSt4(o)); } }).catch(() => { x.op = 0; });
+        return;
+      }
+      x.op = 1;
+      api({ api: 'ptLine', id: x.id }, { quiet: 1, pre: 1 }).then(r => {
+        x.op = 0; const q = r && r.q; if (!q || q.ts < x.q.ts - 6e4) return; q.me = x.q.me; x.q = q;
+        if (q.st === 'ok') { x.op = 1; api({ api: 'moushiOpen', id: x.id }, { quiet: 1, pre: 1 }).then(o => { x.op = 0; x.o = o; x.t0 = Date.now(); ptSet4(x, ptSt4(o)); }).catch(e => { x.op = 0; x.o = { ok: false, msg: e.message }; ptSet4(x, 'hold'); }); }
+        else if (q.st === 'stop') { x.reg = x.reg || x.rg; ptSet4(x, 'stop'); }
+        else if (q.st && q.st !== x.st) ptSet4(x, q.st);
+      }).catch(() => { x.op = 0; });
+    });
+    ptTick4();
+  }, PTD4.rows.some(x => /^(wait|move)$/.test(x.st)) ? 8000 : 20000);
+}
+/* 登録（{api:'shokai'}）が受け付けられた＝机にその方が居れば「受付」にして追いかける（どこから登録しても同じ） */
+function ptReg4(sfp) {
+  const i15 = (String(sfp || '').match(/001[A-Za-z0-9]{12}/) || [''])[0]; if (!i15 || !PTD4) return;
+  const x = PTD4.rows.filter(y => String(y.id || '').slice(0, 15) === i15)[0]; if (!x) return;
+  x.q = { st: 'wait', ts: Date.now(), at: new Date(Date.now() + 324e5).toISOString().slice(11, 16), me: 1 };
+  x.rg = x.reg; x.reg = x.rb = x.o = null;
+  ptSet4(x, 'wait');
 }
 /* 🆕b179／s71（2026-10-22 松原さん）：承認待ちリストを開閉式に（見出しに件数・既定閉・その端末で覚える localStorage 'cpAcc_msbPwa'）。
  *   行（.pcard）はカードの直下のまま＝見出し以外の子を隠すだけ（書きかけの textarea も消えない）。▾は既存の .accv（閉じているときは -90°）。 */
@@ -1235,7 +1520,7 @@ function msbCard(r) {
   paint();
   return c;
 }
-function msbRow(x, onGone) {
+function msbRow(x, onGone, pre, hk) {   // 🧰s95：pre＝机で先に届いた下書き（開くのに往復0）／hk.next＝承認の確認のあと次の方へ
   const c = pnd('div', 'pcard');
   const hh = pnd('h4');
   hh.appendChild(document.createTextNode((x.first || '—') + '　' + (x.name || '')));
@@ -1244,7 +1529,7 @@ function msbRow(x, onGone) {
   c.appendChild(hh);
   if (x.salon) c.appendChild(pnd('div', 'pmeta', '紹介元 ' + x.salon));
   /* 🆕s69：開閉＝既存の ▾（.accv・閉じているときは -90°＝t */
-  const tg = pnd('button', 'pmini', '申し送りを開く ');
+  const tg = pnd('button', 'pmini hit44', '申し送りを開く ');
   tg.type = 'button';
   tg.setAttribute('aria-expanded', 'false');
   const chev = pnd('span', 'accv', '▾');
@@ -1262,7 +1547,18 @@ function msbRow(x, onGone) {
   const res = pnd('div', 'result');
   res.setAttribute('role', 'status');
   /* made＝出した下書き（直したかの判定）／pendTs＝承認待ちの下書き */
-  let busy = false, done = false, made = '', pendTs = '';
+  let busy = false, done = false, made = '', pendTs = '', pre0 = pre && pre.ok ? pre : null;
+  /* 🩺s95（b228 監査の直し 1・決まり 17 に追いつく）：dh0＝見せた下書きの指紋（送るときに返す＝サーバが今の下書きと照らす・清書が入ったら空）／gk0＝根拠の確かめがまだの1行（承認の確認の頭）／
+   *   wnBox＝⚠ の入った注記（本文のすぐ上に赤で）／pvBox＝送れなかった理由と送ろうとした文（画面のメモリだけ）／auto＝机が自動で開いた紙（何も打っていない間は書きかけに数えない） */
+  let dh0 = '', gk0 = '', autoNx = false;
+  const DS = c.dataset || {};   // 印（auto＝机が開いた・gone＝送れずに止まった）
+  const unAuto = () => { if (DS.auto) delete DS.auto; };
+  c.addEventListener('input', unAuto);
+  c.addEventListener('change', unAuto);
+  const wnBox = pnd('div', 'edit-note ptng4'); wnBox.style.whiteSpace = 'pre-line'; wnBox.style.display = 'none';
+  const pvBox = pnd('div', 'edit-note'); pvBox.style.whiteSpace = 'pre-line'; pvBox.style.display = 'none';
+  const pvSet = (pv) => { pvBox.textContent = ''; if (!pv) { pvBox.style.display = 'none'; return; } const m = pnd('div', 'ptng4', String(pv[0] || '')); pvBox.appendChild(m); if (pv[1]) pvBox.appendChild(pnd('div', '', String(pv[1]))); pvBox.style.display = ''; };
+  pvSet(hk && hk.pv);
   /* 🖋s81（b191・申し送り README §3-8）：plOn のときだけ清書を20秒おき・最長+4分追いかける（直していたら差し替えずに聞く・fail は止める・skip は本文そのまま） */
   let plOn = false, plSt = '', plTk = 0;
   /* 🛠s93（b222・設計 第1弾 B1〜B3）：mk＝作成中（サーバの making）／tpl＝下書きの無い行の空の型（サーバの tpl・空の編集欄を押したときだけ入れる＝手で書く道）。
@@ -1354,10 +1650,11 @@ function msbRow(x, onGone) {
   rgBox.appendChild(rgGo);
   let rgPrev = null, rgNew = false;
   const status =(t, ng) => { res.className = 'result' + (ng ? ' ng' : ''); res.textContent = t; };
-  const gone = (ms) => setTimeout(() => { if (c.parentNode) c.parentNode.removeChild(c); onGone(); }, ms);
-  const shut = () => { plTk++; mk = null; tpl = ''; mkNo = null; body.readOnly = false; plSet(''); plBox.style.display = 'none'; body.value = made = pendTs = ''; ed.style.display = 'none'; chev.style.transform = 'rotate(-90deg)'; tg.setAttribute('aria-expanded', 'false'); status('', false); };
+  const gone = (ms, t) => setTimeout(() => { if (c.parentNode) c.parentNode.removeChild(c); onGone(t); }, ms);
+  const shut = () => { plTk++; mk = null; tpl = ''; mkNo = null; body.readOnly = false; plSet(''); plBox.style.display = 'none'; body.value = made = pendTs = ''; body.defaultValue = ''; dh0 = gk0 = ''; wnBox.style.display = 'none'; unAuto(); ed.style.display = 'none'; chev.style.transform = 'rotate(-90deg)'; tg.setAttribute('aria-expanded', 'false'); status('', false); if (hk && hk.shut) hk.shut(); };
   tg.addEventListener('click', async () => {
     if (busy || done) return;
+    const au = autoNx; autoNx = false;   // 机が開いた（open4）か、手で開いたか
     if (ed.style.display !== 'none') {
       if (body.value.trim() && body.value !== made && !window.confirm('直した本文を捨てて閉じますか？')) return;
       shut();
@@ -1365,9 +1662,12 @@ function msbRow(x, onGone) {
     }
     busy = true;
     tg.disabled = true;
+    if (au) DS.auto = '1'; else unAuto();
     status('読込中…', false);
     try {
-      const r = await api({ api: 'moushiOpen', id: x.id });
+      const p0 = pre0 && (!hk || !hk.fresh || hk.fresh()) ? pre0 : null;   // 🩺s95 監査の直し（critical）：机で届いた下書きは60秒以内だけ（古ければ読み直す＝PC で作り直した文を出す）
+      const r = p0 || await api({ api: 'moushiOpen', id: x.id });   // 🧰s95：机で届いている下書きは往復0（1回だけ・閉じて開き直すと読み直す）
+      pre0 = null;
       mkShow(r);   // 🛠s93（b222）：本文・作成中・空欄の案内・再生成まわり（PC の msbOpen と同じ決まり）
       ed.style.display = '';
       chev.style.transform = '';
@@ -1388,20 +1688,32 @@ function msbRow(x, onGone) {
     const text = body.value.trim();
     if (!text) { body.focus(); return; }
     if (plSt === 'wait' && !window.confirm('清書待ちです。今の本文（AI の聞き取りの文）で送りますか')) return;
-    if (!window.confirm('「' + (x.name || '') + '」様の申し送りを Salesforce へ送ります。よろしいですか？\n（送ると申し送りシート・診療チームに出ます。ここからは取り消せません）')) return;
+    if (!window.confirm(gk0 + '「' + (x.name || '') + '」様の申し送りを Salesforce へ送ります。よろしいですか？\n（送ると申し送りシート・診療チームに出ます。ここからは取り消せません）')) return;   // 🩺s95：根拠の確かめがまだの方は頭に1行（止めはしない・PC と同じ）
+    unAuto(); pvSet(null); if (hk && hk.clr) hk.clr();
     busy = true;
     send.disabled = true;
     tg.disabled = true;
     status('送信中…', false);
+    if (hk && hk.next) try { hk.next(); } catch (eN) {}   // 🧰s95：返事を待たずに次の方へ（送るのは1件ずつ順番）
     try {
-      const r = await api({ api: 'moushiSend', id: x.id, text, pendTs });
+      const r = await msq4(() => api({ api: 'moushiSend', id: x.id, text, pendTs, dh: dh0 }));   // 🩺s95：見せた下書きの指紋を返す（古い下書きならサーバが nd で止める）
       done = true;
       body.value = '';
       status(r.msg || '送りました', false);
-      gone(1500);
+      gone(1500, text);
     } catch (e) {
       /* 🔴b173 r2（監査 minor-3）：すでに書かれていた（filled）ときは承認だけ止め、直した本文は残す（行も消さない） */
       if (e.data && e.data.filled) { done = true; send.textContent = '送れません'; status(e.message, true); }
+      else if (e.data && e.data.nd) {   // 🩺s95：下書きが新しくなっていた＝この方だけ読み直して新しい文を出す・送ろうとした文は下に残す（送っていない）
+        const pv = [e.message, String(e.data.vb || '')]; pvSet(pv); if (hk && hk.fail) hk.fail(pv[0], pv[1]);
+        status(e.message, true);
+        try { const o = await api({ api: 'moushiOpen', id: x.id }); mkShow(o); unAuto(); } catch (eO) { status(e.message + '（読み直せませんでした：' + eO.message + '）', true); }
+      } else if (e.data && e.data.gone) {   // 🩺s95：ほかで承認・外した・作り直した＝送らずに止まった。この紙は送れない・机を読み直す
+        done = true; send.textContent = '送れません'; DS.gone = '1';
+        const pv = [e.message, String(e.data.vb || '')]; pvSet(pv); status(e.message, true);
+        if (hk && hk.fail) hk.fail(pv[0], pv[1]);
+        if (hk && hk.gone) setTimeout(() => hk.gone(), 0);
+      }
       else status(e.message, true);
     } finally {
       busy = false;
@@ -1432,7 +1744,8 @@ function msbRow(x, onGone) {
     rgIdle();
     if (!pts) { pendTs = vp; rgNew = false; rgNo.textContent = ''; }   // 承認（SF送信）はこの新しい下書きを外す
     rgPrev = hold;
-    made = body.value = String(v.text || '');
+    made = body.value = String(v.text || ''); body.defaultValue = made;
+    dh0 = String(v.dh || ''); gk0 = String(v.gk || ''); wnBox.style.display = 'none';   // 🩺s95：作り直した下書きの指紋・根拠の確かめ（PC と同じく ⚠ の注記は畳む）
     note.textContent = String(v.msg || '');
     note.style.color = v.bad ? 'var(--warn)' : '';
     rgBack.style.display = '';
@@ -1455,7 +1768,8 @@ function msbRow(x, onGone) {
     plSet(v.polish);
     if (v.polish === 'done') {
       const nt = String(v.text || ''), nm = String(v.msg || '');
-      const put = (keep) => { if (!keep) body.value = nt; made = nt; note.textContent = nm; plBox.style.display = 'none'; };
+      const put = (keep) => { if (!keep) body.value = nt; made = nt; if (!keep) body.defaultValue = nt; note.textContent = nm; plBox.style.display = 'none'; };
+      dh0 = '';   // 🩺s95：清書が入った＝指紋は外す（PC と同じ・サーバの今の下書きは清書の文）
       if (body.value === made) { put(); status('清書が入りました', false); return; }
       plBox.textContent = '清書が入りました（今の手直しを残す／清書に差し替える）';
       const k1 = pnd('button', 'btn', '今の手直しを残す'), k2 = pnd('button', 'btn', '清書に差し替える'); k1.type = k2.type = 'button';
@@ -1469,7 +1783,9 @@ function msbRow(x, onGone) {
   const mkShow = (r) => {
     mk = r.making || null; mkNo = null;
     tpl = r.none ? String(r.tpl || '') : '';
-    made = body.value = r.none ? '' : String(r.text || '');
+    made = body.value = r.none ? '' : String(r.text || ''); body.defaultValue = made;   // 出した本文は書きかけに数えない（新しい版の読み直しの判定 swDirty）
+    dh0 = String(r.dh || ''); gk0 = String(r.gk || '');
+    wnBox.textContent = String(r.wn || ''); wnBox.style.display = r.wn ? '' : 'none';   // 🩺s95（決まり 17）：⚠ の入った注記は本文のすぐ上に赤で
     body.readOnly = !!(mk && !tpl);
     body.placeholder = String(r.ph || '');
     pendTs = String(r.pendTs || '');
@@ -1509,6 +1825,7 @@ function msbRow(x, onGone) {
   }, 15000); f(); };
   rgBtn.addEventListener('click', () => {
     if (busy || done) return;
+    unAuto();
     const o = rgBox.style.display === 'none';
     rgBox.style.display = o ? '' : 'none';
     if (o) rgHint.focus();
@@ -1522,6 +1839,7 @@ function msbRow(x, onGone) {
   rgGo.addEventListener('click', async () => {
     if (busy || done || (!pendTs && !rgNew)) return;
     if (body.value !== made && !window.confirm('直した本文を捨てて再生成しますか？')) return;
+    unAuto();
     const addOn = rgAdd.style.display !== 'none';   // 📎s88
     if (addOn && rgFs.reduce((a, f) => a + f.size, 0) > 6291456) { status('添付が大きすぎます（合計6MBまで）。期間を絞って書き出してください', true); return; }
     busy = true; plTk++; mk = null; plBox.style.display = 'none';
@@ -1561,9 +1879,12 @@ function msbRow(x, onGone) {
   ed.appendChild(plBox);
   ed.appendChild(rgNo);
   ed.appendChild(rgBox);
+  c.appendChild(pvBox);
   c.appendChild(tg);
+  c.appendChild(wnBox);   // 🩺s95：⚠ の注記は本文の欄のすぐ上（編集欄の並び＝札・本文・注意書きは今のまま）
   c.appendChild(ed);
   c.appendChild(res);
+  c.open4 = () => { if (ed.style.display === 'none' && !busy && !done) { autoNx = true; tg.click(); autoNx = false; } };   // 🩺s95：机が開いた紙＝印 auto（何も打っていない間は書きかけに数えない）   // 🧰s95：机が開く（往復0の下書きがあるときだけ呼ぶ）
   return c;
 }
 
@@ -2320,7 +2641,7 @@ function plPatientRow(p) {
   m += '　/　進捗 ' + dn + '/' + st.length;
   if (s0 && s0.sub) m += '　/　' + s0.sub;
   c.appendChild(pnd('div', 'pmeta', m));
-  const b = pnd('button', 'pmini', 'この患者様の進捗を開く');
+  const b = pnd('button', 'pmini hit44', 'この患者様の進捗を開く');
   const w = pnd('div');
   w.style.display = 'none';
   b.addEventListener('click', () => {
@@ -2436,7 +2757,7 @@ function plPartnerRow(it) {
   if (it.lastAct) m.push('最終活動 ' + it.lastAct);
   if (it.nextNote) m.push('次回 ' + (it.nextDate ? it.nextDate + ' ' : '') + it.nextNote);
   c.appendChild(pnd('div', 'pmeta', m.join('　/　') || '—'));
-  const b = pnd('button', 'pmini', 'この提携先の全体を開く');
+  const b = pnd('button', 'pmini hit44', 'この提携先の全体を開く');
   const w = pnd('div');
   w.style.display = 'none';
   pdBind4(it, b, w);   // 🧹s86 ⑧ 押してから通信しない（先読みとメモリ）
@@ -2453,8 +2774,16 @@ async function plLoad(kind) {
   const ord = $('pl' + kind + 'O').value;
   host.textContent = '読込中…';
   try {
-    const r = await api({ api: kind === 'Partner' ? 'partnerList' : 'patientList', limit: n, order: ord });
+    let r, mvNo = '';
+    try { r = await api({ api: kind === 'Partner' ? 'partnerList' : 'patientList', limit: n, order: ord }); }
+    catch (e0) {
+      /* 🧰s95：「動く順」（move・PC b231 と同時）を知らないサーバ（b230 まで）は「並び順を扱えません」と断る＝既定の並びで読み直し、そう言う（壊れない） */
+      if (!(kind === 'Partner' && ord === 'move' && e0 && e0.data && /扱えません/.test(String(e0.data.msg || '')))) throw e0;
+      r = await api({ api: 'partnerList', limit: n, order: 'contract' });
+      mvNo = '「動く順」はサーバの次の版から使えます。いまは契約日の新しい順です';
+    }
     host.textContent = '';
+    if (mvNo) host.appendChild(pnd('div', 'muted', mvNo));
     const c9 = $('pl' + kind + 'Cnt');
     if (c9) c9.textContent = (r.total ? '全' + r.total + '件' : '') +
       ((r.items && r.total > r.items.length) ? '／表示' + r.items.length : '');
@@ -2564,11 +2893,26 @@ function pqmNk(s) {
   return s.replace(/[ぁ-ゖ]/g, c => String.fromCharCode(c.charCodeAt(0) + 96));
 }
 const pqmPrep = (rows) => (rows || []).map(r => [String(r[0]), String(r[1]), pqmNk(r[1])]);
-function pqmLoad() {
+function pqmWarm4() {
+  if (PQM.warmed || !navigator.onLine) return;
+  PQM.warmed = true;
+  const warm = () => {
+    if (PQM.ft || !navigator.onLine) return;
+    pqmIndex4(true);
+  };
+  requestAnimationFrame(() => {
+    if (window.requestIdleCallback) window.requestIdleCallback(warm, { timeout: 1500 });
+    else setTimeout(warm, 250);
+  });
+}
+function pqmIndex4(quiet) {
   if (!PQM.idx) {
     try { const o = JSON.parse(localStorage.getItem('cpSalIdx1') || 'null'); if (o && o.rows && o.rows.length) PQM.idx = { rows: pqmPrep(o.rows), n: o.rows.length, at: o.at || 0, d: o.d || '' }; } catch (e) {}
   }
-  if (!PQM.idx || Date.now() - (PQM.idx.at || 0) > 600000) pqmFetch();
+  if (!PQM.idx || Date.now() - (PQM.idx.at || 0) > 600000) pqmFetch(quiet);
+}
+function pqmLoad() {
+  pqmIndex4(false);
   pqmPf();   // 🔎s84 患者様のお名前の索引（メモリだけ）
   pqmBn();   // 🔎s90（b217）索引の骨（メモリだけ）
 }
@@ -2604,11 +2948,12 @@ function pqmBone(r, bn) {
   return c;
 }
 async function pqmFetch() {
+  const quiet = !!arguments[0];   // 🧰s95 裏の先読み（pqmWarm4）は札を出さない。引数の形は番人 v241／v242 が切り出す形のまま
   if (PQM.fetching) return;
   PQM.fetching = true; PQM.ft = Date.now();
   const old = PQM.idx;
   let r = null;
-  try { r = await api({ api: 'salonIndex' }); } catch (e) { r = null; }
+  try { r = await (quiet ? api({ api: 'salonIndex' }, { quiet: 1, pre: 1 }) : api({ api: 'salonIndex' })); } catch (e) { r = null; }   // 🧰s95 裏の先読みは札なし・操作に数えない
   PQM.fetching = false;
   const el = $('pipeQ');
   if (!(r && r.ok && r.rows && r.rows.length)) { if (!PQM.idx && el && el.value) pqmIn(); return; }
@@ -2616,7 +2961,7 @@ async function pqmFetch() {
   const o = { rows: r.rows.map(x => [String(x[0]), String(x[1])]), at: Date.now(), d: new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10) };
   PQM.idx = { rows: pqmPrep(o.rows), n: o.rows.length, at: o.at, d: o.d };
   try { localStorage.setItem('cpSalIdx1', JSON.stringify(o)); } catch (e) {}
-  if (!old && el && el.value) pqmIn();
+  if (!old && el && el.value.trim()) pqmIn();
 }
 function pqmFind(q) {
   const nq = pqmNk(q), out = { c: [], n: 0, ex: null, p: [], pn: 0 };
@@ -3653,8 +3998,7 @@ function rvWatch() {
 /* ==== b157/s56 R4_pwa ③FAB＝右下の💬 → 下から出るシート → 既存の api() で {api:'chatPull', kanri, name}
  *   成功＝r.html（サーバ apiChatPull がマスク済で組んだHTML）を innerHTML に入れる（この1箇所だけ・ユーザ入力は入れない・殻側で本文を加工しない）
  *   失敗＝api() が投げた e.message（'この機能はサーバー側が未開通です…' も含む）を textContent に出す。 ==== */
-/* 🧰s82（b192・2026-11-13 松原指示②③）開くのは2つ＝「業務報告」（#fabReport→メニュー→日報・週報／残業報告／業務カレンダー）と「文体ラボ」（#fabStyle）。
- *   sheetFrom＝閉じたらフォーカスを戻すボタン。sheetMode4＝いまシートに出している中身（style のとき ✍️ をもう一度押すと閉じる）。
+/*
  *   文体ラボ（#sec-style）と残業報告（#kintaiCard）の器は、開くたびに置き場（#fabPark）から移し、別のシートを開くときに置き場へ戻す（fabPark4）＝
  *   文書の中に居続ける（id で結んだボタン・返事の書き込み先が生きている）・閉じても書きかけが残る */
 let sheetFrom = 'fabReport', sheetMode4 = '';
@@ -3682,28 +4026,32 @@ function fabPark4() {
 }
 function sheetOpen(from, title, mode) {
   const s = $('chatSheet'); if (!s) return;
+  if (typeof fabMenu4 === 'function') fabMenu4(false);   // 🧰s95：メニューを閉じてからシート
   fabPark4();
   sheetFrom = FAB4.indexOf(from) >= 0 ? from : 'fabReport';   // 🧹s86 閉じたら押した丸ボタンへ戻る
   sheetMode4 = mode || '';
   const tt = $('chatSheetTitle'); if (tt) tt.textContent = title || '業務報告';
   s.classList.remove('hidden');
+  if (typeof document !== 'undefined' && document.body) document.body.classList.add('sheet-open');   // 🧰s95：知らせの箱をシートの上へ（送るボタンを隠さない）
   requestAnimationFrame(() => s.classList.add('on'));
-  FAB4.forEach(id => { const f = $(id); if (f) f.setAttribute('aria-expanded', String(sheetFrom === id)); });
+  FAB4.forEach(id => { const f = $(id); if (f && id !== 'fabReport') f.setAttribute('aria-expanded', String(sheetFrom === id)); });   // 🧰s95：#fabReport の aria-expanded はメニューの開閉だけを言う
   const x = $('chatSheetClose'); if (x) x.focus();
 }
 function sheetClose() {
   const s = $('chatSheet'); if (!s) return;
   s.classList.remove('on'); s.classList.add('hidden');
+  if (typeof document !== 'undefined' && document.body) document.body.classList.remove('sheet-open');
   FAB4.forEach(id => { const f = $(id); if (f) f.setAttribute('aria-expanded', 'false'); });
-  const f = $(sheetFrom); if (f) f.focus();
+  const f = $('fabReport'); if (f) f.focus();   // 🧰s95：メニューの項目は閉じると見えない＝いつも業務報告の丸ボタンへ戻す
 }
-/* 🧰s82 業務報告のメニュー（#fabMenu）＝押した瞬間に出す（往復0）。外を押す・Esc で閉じる（Esc は業務報告のボタンへ戻る）・↑↓で項目を移る */
+/* 🧰s95（2026-12-16 松原指示）右下は「業務報告」1つ＝押すとメニュー（日誌・出勤時間報告・レシート・残業報告／文体ラボは印があるときだけ）。もう一度押す・外を押す・Esc で閉じる */
 function fabMenu4(on) {
   const m = $('fabMenu'), b = $('fabReport'); if (!m) return;
   if (on === undefined) on = m.hidden;
   m.hidden = !on;
+  if (typeof document !== 'undefined' && document.body) document.body.classList.toggle('fab-open', !!on);   // 🩺s95 監査の直し：メニューの間は知らせの箱を画面の上へ（⏱ 残業報告を覆わない）
   if (b) b.setAttribute('aria-expanded', String(!!on));
-  if (on) { const f = m.querySelector('button'); if (f) f.focus(); }
+  if (on && m.querySelectorAll) { const f = Array.from(m.querySelectorAll('button')).filter(x => !x.getClientRects || x.getClientRects().length)[0]; if (f && f.focus) f.focus(); }
 }
 function fabPick4(k) {
   fabMenu4(false);
@@ -3850,7 +4198,7 @@ function npFocus4(k) { const r = $('chatSheetBody'), b = r && r.querySelector ? 
 /* 進行中の週＝その週の日曜が今日以降（チップの「（進行中）」と送る前の確認で同じ判定を使う） */
 const npLive4 = (m) => npYmd4(npMs4(m) + 6 * 864e5) >= npJst4(0);
 /* 日曜＝赤（--bad）・土曜＝青（style.css に在る #2997 */
-const npWdColor4 = (w) => w === 0 ? 'var(--bad)' : (w === 6 ? '#2997ff' : '');
+const npWdColor4 = (w) => w === 0 ? 'var(--bad)' : (w === 6 ? '#2997ff' : '');   // 🧰s95：土曜の青は PC の日報カレンダー（日＝赤・土＝青）と同じに残す（番人 v161）
 function nippoOpen() {
   const box = $('chatSheetBody'); if (!box) return;
   sheetOpen('fabReport', '📝 日報・📊 週報（外部コーチの方の Notion）', 'nippo');
@@ -4142,7 +4490,7 @@ function gcShow4(o, r, ro) {
   o.appendChild(b); o.appendChild(res);
 }
 /* 🧰s82 右下の2つ＝業務報告（メニュー）・文体ラボ。メニューの3項目は今のシート（nippoOpen／zangyoOpen4／gcalOpen4）を開く */
-if ($('fabReport')) $('fabReport').addEventListener('click', () => fabMenu4());
+if ($('fabReport')) $('fabReport').addEventListener('click', () => fabMenu4());   // 🧰s95：業務報告＝メニューの開閉だけ
 document.querySelectorAll('#fabMenu [data-fab]').forEach(b => b.addEventListener('click', () => fabPick4(b.dataset.fab)));
 if ($('fabStyle')) $('fabStyle').addEventListener('click', styleOpen4);
 if ($('fabNikki')) $('fabNikki').addEventListener('click', nikkiOpen4);   // 🧹s86
@@ -4157,7 +4505,7 @@ if ($('chatSheetBd')) $('chatSheetBd').addEventListener('click', sheetClose);
 document.addEventListener('keydown', ev => {
   const m = $('fabMenu');
   if (m && !m.hidden) {   /* 🧰s82 メニューが出ているときはメニューが先（Esc＝閉じて業務報告のボタンへ・↑↓＝項目を移る） */
-    const L = Array.from(m.querySelectorAll('button')), i = L.indexOf(document.activeElement);
+    const L = Array.from(m.querySelectorAll('button')).filter(b => b.getClientRects().length), i = L.indexOf(document.activeElement);
     if (ev.key === 'Escape') { ev.preventDefault(); fabMenu4(false); const b = $('fabReport'); if (b) b.focus(); return; }
     if (i >= 0 && (ev.key === 'ArrowDown' || ev.key === 'ArrowUp')) { ev.preventDefault(); const n = L[(i + (ev.key === 'ArrowDown' ? 1 : L.length - 1) + L.length) % L.length]; if (n) n.focus(); return; }
   }
@@ -4876,7 +5224,6 @@ document.addEventListener('DOMContentLoaded', wireCal4AndStyle);
  *   ② 今日の予定にMeetがあればその場から入れる（表示はrenderHome側で対応）
  *   ③ 日ごとのスケジュール確認＋カレンダー本体を開く
  *   通信はすべて既存の api()。合鍵はローカルのまま。 */
-const todayYmd = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
 
 /* ── ③ 日ごとのスケジュール ── */
 /* ════════ 🗑 撤廃済み（2026-08-20 b120 / sw v40） ════════
@@ -4901,15 +5248,27 @@ function scCalLink4() {
   if (p.length === 3) a.href = 'https://calendar.google.com/calendar/u/0/r/month/' + p[0] + '/' + (+p[1]) + '/' + (+p[2]);
 }
 /* 📆b67：日⇄週セグメント（ブラウザ版b63と同格）。‹›は週表示で±7日・読み直しは表示中の方だけ */
-let _scv4 = 'day';
-function scGo4() { scCalLink4(); if (_scv4 === 'week') scWkLoad4(); else scLoad4(); }
+function scGo4() {
+  scCalLink4();
+  if (_scv4 === 'week' && schedOpen()) scWkLoad4();
+  else {
+    if (_scv4 === 'week') { scDayKey4 = scYmd4(); scView4('day'); }
+    scLoad4();
+  }
+}
 function scView4(m) {
   _scv4 = (m === 'week') ? 'week' : 'day';
   const wk = _scv4 === 'week';
   const d9 = $('schedList'), w9 = $('scWk'), vd = $('scVd4'), vw = $('scVw4');
   if (!d9 || !w9) return;
-  d9.classList.toggle('hidden', wk);
-  w9.classList.toggle('hidden', !wk);
+  if (!wk && scDayKey4) $('scD').value = scDayKey4;
+  if (wk && w9.dataset.done && scWeekKey4) {
+    const inWeek = Array.from(w9.querySelectorAll('.wkh')).some(b => b.dataset.ymd === scYmd4());
+    if (inWeek) scWeekKey4 = scYmd4();
+    else $('scD').value = scWeekKey4;
+  }
+  scCalLink4();
+  schedApply(schedOpen());
   if (vd) vd.classList.toggle('on', !wk);
   if (vw) vw.classList.toggle('on', wk);
   try { localStorage.setItem('cpScV4', _scv4); } catch (e) {}
@@ -4924,17 +5283,39 @@ function scDay4(n) {
 async function scLoad4() {
   const ul = $('schedList'); if (!ul) return;
   scCalLink4();
-  const ymd = scYmd4();
+  const ymd = scYmd4(), seq = ++scSeq4;
+  scPending4 = seq;
+  scDayKey4 = ymd;
+  scReady4 = false;
+  lastSched = [];
+  $('scLinkWarn').classList.add('hidden');
+  const pre = scDayGet4(ymd);
+  if (pre) {   // 🧰s95：持っている週・見た日は往復0で描く（会議のリンクが要る日だけ、リンクを裏で1回）
+    lastSched = pre; scReady4 = true; scPending4 = 0;
+    if (!pre.length) ul.innerHTML = '<li class="muted">' + esc(scLabelL4(ymd)) + 'の予定はありません</li>';
+    else { ul.innerHTML = ''; pre.forEach(s => ul.appendChild(schedLi4(s))); }
+    schedApply(schedOpen());
+    if (pre.some(s => !s.meet && String(s.title || '').indexOf('【オンライン】') >= 0)) scFillLinks4(ymd);
+    if (Date.now() - scAt4(ymd) > 3000) scRe4(ymd, seq);   // 🩺s95 監査の直し（major）：控えで先に描き、3秒より古ければ裏で1回読み直す（PC・Slack・カレンダーで足した予定を日送りで出す＝PC b229 と同じ）
+    return;
+  }
   ul.innerHTML = '<li class="muted">読み込み中…</li>';
+  schedApply(schedOpen());
   try {
-    const r = await api({ api: 'schedDay', ymd });
+    const g0 = SCG4, r = await api({ api: 'schedDay', ymd });
+    if (seq !== scSeq4) return;
     if (!r || !r.ok) { ul.innerHTML = '<li class="muted">⚠️ ' + esc((r && r.msg) || '読めませんでした') + '</li>'; return; }
+    if (g0 === SCG4) SCD4[ymd] = { items: r.items || [], at: Date.now(), g: g0 };   // 🧰s95：読んでいる間に書いたら置かない
     lastSched = r.items || [];
+    scReady4 = true;
     if (!lastSched.length) { ul.innerHTML = '<li class="muted">' + esc(r.label) + 'の予定はありません</li>'; return; }
     ul.innerHTML = '';
     lastSched.forEach(s => ul.appendChild(schedLi4(s)));
-    schedApply(schedOpen());
-  } catch (e) { ul.innerHTML = '<li class="muted">⚠️ ' + esc(e.message) + '</li>'; }
+  } catch (e) {
+    if (seq === scSeq4) ul.replaceChildren(pnd('li', 'muted', '⚠️ ' + e.message));
+  } finally {
+    if (seq === scSeq4) { scPending4 = 0; schedApply(schedOpen()); }
+  }
 }
 /* ②Meet つきの1行（renderHomeからも使う＝表示の作り方を1つにする） */
 function schedLi4(s) {
@@ -5000,6 +5381,7 @@ async function scFillLinks4(ymd) {
     w.classList.remove('hidden'); w.textContent = h; };
   try {
     const r = await api({ api: 'schedLinks', ymd: ymd || todayYmd(), force: false });
+    if (!rows[0].isConnected || ymd !== scDayKey4) return;
     if (!(r && r.ok)) { note('⚠️ オンライン会議のリンクを読めませんでした'); return; }
     if (r.err) { note('⚠️ オンライン会議のリンクを読めませんでした。' +
       'GASエディタの左「サービス」＋から Calendar API を追加してください'); return; }
@@ -5019,16 +5401,36 @@ async function scFillLinks4(ymd) {
         n.appendChild(i);
       }
     });
-  } catch (e) { note('⚠️ オンライン会議のリンクを読めませんでした：' + e.message); }
+    if (!schedOpen()) scPreview4(scUpcoming4(scYmd4()));
+  } catch (e) {
+    if (rows[0].isConnected && ymd === scDayKey4) note('⚠️ オンライン会議のリンクを読めませんでした：' + e.message);
+  }
 }
 /* 📆週表示（b67全面リビルド＝ブラウザ版b63と同格）：曜日ヘッダタッ */
 async function scWkLoad4() {
   const w = $('scWk'); if (!w) return;
-  w.innerHTML = '<div class="muted">読み込み中…</div>';
+  const seq = ++scWeekSeq4;
+  scWeekKey4 = scYmd4();
+  schedApply(schedOpen());
   delete w.dataset.done;
+  const pre = scWkGet4(scYmd4());
+  if (pre) {   // 🧰s95：先に持っている週は往復0。🩺s95 監査の直し：3秒より古ければ裏で1回読み直し、違えば描き直す
+    scWkDraw4(w, pre);
+    const e0 = SCW4[scYmd4()], y0 = scYmd4();
+    if (e0 && Date.now() - e0.at > 3000) { const g0 = SCG4; api({ api: 'schedWeek', ymd: y0 }, { quiet: 1, pre: 1 }).then(r => { if (!(r && r.ok) || g0 !== SCG4) return; scWkPut4(r); if (seq === scWeekSeq4 && JSON.stringify(r.days) !== JSON.stringify(pre.days)) scWkDraw4(w, r); }).catch(() => {}); }
+    return;
+  }
+  w.innerHTML = '<div class="muted">読み込み中…</div>';
   try {
-    const r = await api({ api: 'schedWeek', ymd: scYmd4() });
+    const g0 = SCG4, r = await api({ api: 'schedWeek', ymd: scYmd4() });
+    if (seq !== scWeekSeq4) return;
     if (!(r && r.ok)) { w.innerHTML = '<div class="muted">⚠️ ' + esc((r && r.msg) || '読み込めませんでした') + '</div>'; return; }
+    if (g0 === SCG4) scWkPut4(r);
+    scWkDraw4(w, r);
+  } catch (e) { if (seq === scWeekSeq4) w.replaceChildren(pnd('div', 'muted', '⚠️ ' + e.message)); }
+}
+function scWkDraw4(w, r) {
+  {
     w.innerHTML = (r.warn && r.warn.length ? '<div class="note bad">⚠️ ' + esc(r.warn.join(' ／ ')) + '</div>' : '') +
       '<div class="wkg">' + r.days.map(d =>
         '<div class="wkd' + (d.today ? ' cur' : '') + ((d.wk === 0 || d.wk === 6) ? ' end' : '') + '">' +
@@ -5045,12 +5447,53 @@ async function scWkLoad4() {
     /* 曜日ヘッダタップ＝その日の日表示へ（日⇄週の行き来を1タップに） */
     w.querySelectorAll('.wkh').forEach(b2 => b2.addEventListener('click', () => {
       const d = $('scD'); if (!d) return;
-      d.value = b2.dataset.ymd; scView4('day'); scLoad4();
+      scDayKey4 = d.value = b2.dataset.ymd; scView4('day'); scLoad4();
       const c = $('schedCard'); if (c && c.scrollIntoView) c.scrollIntoView({ behavior: 'smooth' });
     }));
     const cu = w.querySelector('.wkd.cur');
     if (cu && cu.scrollIntoView) try { cu.scrollIntoView({ block: 'nearest', inline: 'center' }); } catch (e) {}
-  } catch (e) { w.innerHTML = '<div class="muted">⚠️ ' + esc(e.message) + '</div>'; }
+  }
+}
+/* 🧰s95（PC b229 と同じ考え）：予定の週と日を先に持っておき、「週」・日送り（‹ › 今日）を往復0で切り替える。メモリだけ（件名にお名前が入ることがある＝端末に置かない）。
+ *   SCW4＝その週の各日 → 週の返事／SCD4＝見た日 → その日の一覧。10分で古い扱い。週の控えが40件で切れている日（more）は控えから描かない。
+ *   予定を足す・直す・消す・元に戻す（書く口）を送る前に全部捨てる（SCG4 の番号を進める＝捨てた後に届いた古い週・日は置かない） */
+function scDrop4() { SCW4 = {}; SCD4 = {}; SCG4++; }
+function scWr4(p) { const a = String(p && p.api === 'pair' ? ((p.w && p.w.api) || '') : ((p && p.api) || '')); if (SC_WR4.test(a)) scDrop4(); }
+function scWkPut4(r) { const at = Date.now(); (r.days || []).forEach(d => { if (d && d.ymd) SCW4[d.ymd] = { r, at }; }); }
+function scWkGet4(ymd) { const e = SCW4[ymd]; return e && Date.now() - e.at < SC_TTL4 ? e.r : null; }
+function scDayGet4(ymd) {
+  const e = SCD4[ymd]; if (e && Date.now() - e.at < SC_TTL4) return e.items;
+  const w = scWkGet4(ymd), d = w && (w.days || []).filter(x => x.ymd === ymd)[0];
+  return d && !d.more ? (d.items || []) : null;
+}
+/* 🩺s95：控えの時刻（日の控え・無ければ週の控え）と、裏の読み直し＝seq と世代 SCG4 が同じで中身が違うときだけ描き直す（会議のリンクは描き直した後に足す） */
+function scAt4(ymd) { const e = SCD4[ymd]; if (e && Date.now() - e.at < SC_TTL4) return e.at; const w = SCW4[ymd]; return w ? w.at : 0; }
+function scRe4(ymd, seq) {
+  const g0 = SCG4;
+  api({ api: 'schedDay', ymd }, { quiet: 1, pre: 1 }).then(r => {
+    if (!(r && r.ok) || g0 !== SCG4) return;
+    const it = r.items || [];
+    SCD4[ymd] = { items: it, at: Date.now(), g: g0 };
+    if (seq !== scSeq4 || ymd !== scDayKey4) return;
+    if (JSON.stringify(it.map(s => [s.id, s.t, s.title, s.meet || '', s.tag || ''])) === JSON.stringify(lastSched.map(s => [s.id, s.t, s.title, s.meet || '', s.tag || '']))) return;
+    const ul = $('schedList'); if (!ul) return;
+    lastSched = it;
+    if (!it.length) ul.innerHTML = '<li class="muted">' + esc(r.label || scLabelL4(ymd)) + 'の予定はありません</li>';
+    else { ul.innerHTML = ''; it.forEach(s => ul.appendChild(schedLi4(s))); }
+    schedApply(schedOpen());
+    if (it.some(s => !s.meet && String(s.title || '').indexOf('【オンライン】') >= 0)) scFillLinks4(ymd);
+  }).catch(() => {});
+}
+function scLabelL4(ymd) { const p = String(ymd).split('-').map(Number); return p[1] + '月' + p[2] + '日（' + '日月火水木金土'[new Date(Date.UTC(p[0], p[1] - 1, p[2])).getUTCDay()] + '）'; }
+/* ホームの本物が届いて手が空いたら1回だけ（1日1回・この画面の間）：今週の予定と前の月の数字を先に取る（どちらも読むだけ・既に持っていれば取らない） */
+function scPre4Go() {
+  const day = todayYmd(); if (scPre4 === day) return; scPre4 = day;
+  const go = () => {
+    if (!scWkGet4(day)) { const g0 = SCG4; api({ api: 'schedWeek', ymd: day }, { quiet: 1, pre: 1 }).then(r => { if (r && r.ok && g0 === SCG4) scWkPut4(r); }).catch(() => {}); }
+    moPre4();
+    ptPre4();   // 🧰s95 患者様タブの机（初回の約8秒を待たせない）
+  };
+  setTimeout(() => { if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 3000 }); else go(); }, 1500);
 }
 /* ✏️予定をその場で直す（Googleカレンダー本体を書き換える）。ブラウザ版と同じ門番・同じ言い方。
    🔴開いた時点で「直せるか」「ゲストに通知が飛ぶか」を先に出す。押してから知るのでは遅い。 */
@@ -5152,7 +5595,7 @@ function tkBrain4() {
   n.textContent = b;
   n.style.color = b > 4 ? 'var(--warn)' : (b ? 'var(--ink)' : 'var(--ok)');
   const l = $('tkBl');
-  if (l) l.textContent = b ? 'を、まだ頭が抱えています' : '件。いま頭は空いています';
+  if (l) l.textContent = b ? 'を、まだ頭が抱えています' : 'いま、頭は空いています';   // 🧰s95：PC（b226）と同じ言葉
   const bb = $('tkBb'); if (bb) bb.hidden = !t;
   const w = (x) => t ? ((Math.round(x / t * 1000) / 10) + '%') : '0%';
   [['tkB1', ye, 'var(--warn)'], ['tkB2', mi, 'var(--sub)'], ['tkB3', he, 'var(--ok)']].forEach(x => {
@@ -5176,12 +5619,50 @@ function tkBrain4() {
       ? 'このまま残れば——未着手' + ye + '件は開いたループとして回り続け（ツァイガルニク効果）、「決めたのに動いていない」記録が自己効力感を目減りさせます。特効薬は最初の5分だけの着手＝進行中に変わった瞬間、ループは閉じ始めます。'
       : '同時に抱えられるのは4つ前後。進行中' + mi + '件は📅で置き場所を決めると頭から降ります。');
 }
+const tkFlips4 = new WeakMap();
+function tkPreview4() {
+  const host = $('tkPreview');
+  if (!host || !TK4) return;
+  host.innerHTML = '';
+  const today = TK4.today || todayYmd();
+  const due = t => [t.due, t.due2].filter(Boolean).sort()[0];
+  const rows = (TK4.rows || []).filter(t => t.status !== '完了' && due(t) && due(t) <= today)
+    .sort((a, b) => due(a).localeCompare(due(b))).slice(0, 3);
+  for (const t of rows) {
+    const row = pnd('div', 'tk-row'), main = pnd('div', 'tk-main');
+    const date = due(t);
+    main.append(pnd('div', 'tk-title', t.title), pnd('div', 'tk-meta' + (date < today ? ' over' : ''),
+      (date === t.due ? 'アクション ' : 'アライメント ') + date));
+    const done = pnd('button', 'chip', '完了');
+    done.type = 'button';
+    done.addEventListener('click', () => tkStatus4(t, '完了'));
+    row.append(main, done);
+    host.appendChild(row);
+  }
+}
+async function tkStatus4(t, s) {
+  if (t.status === s) return;
+  const flip4 = v => {
+    const flip = tkFlips4.get(t);
+    if (flip) flip(v);
+    tkPreview4();
+  };
+  const old = t.status; t.status = s; flip4(s);   // 即時の反映は await より前（番人 v43）
+  try {
+    const r = await api({ api: 'taskStatus', id: t.id, status: s });
+    if (s === '完了' && r.undo) showUndo(r.msg, r.undo, () => tkLoad4(false));
+    tkLoad4(false);
+  } catch (e) { t.status = old; flip4(old); showErr(e.message); }
+}
 function tkDraw4() {
   const host = $('tkList'), cnt = $('tkCnt');
   if (!host || !TK4) return;
   host.innerHTML = '';
-  if (cnt) cnt.textContent = '未着手 ' + (TK4.count['未着手'] || 0) + '／進行中 ' + (TK4.count['進行中'] || 0) +
-    (TK4.count.over ? '　🔴期限切れ ' + TK4.count.over : '');
+  if (cnt) {
+    cnt.innerHTML = ''; cnt.appendChild(pnd('span', 'tk-summary', '未着手 ' + (TK4.count['未着手'] || 0) + '／進行中 ' + (TK4.count['進行中'] || 0)));
+    if (TK4.count.over) cnt.appendChild(pnd('span', 'tk-over', '　🔴期限切れ ' + TK4.count.over));
+  }
+  tkPreview4();
   tkBrain4();
   const bt = $('tkBrainTgl'); if (bt) bt.className = 'chip' + (TKBrain4 ? ' on' : '');
   /* 🧠絞り込みは画面側だけで完結（サーバを往復しない＝押した瞬間に切り替わる） */
@@ -5201,7 +5682,7 @@ function tkRow4(t) {
   const ti = document.createElement('div'); ti.className = 'tk-title'; ti.textContent = t.title; m.appendChild(ti);
   const meta = [], ev9 = (TK4 && TK4.ev) ? TK4.ev[t.id] : null;
   /* 🧠2026-08-04：置き場所が決まっていないものだけに印を付ける。 */
-  if (t.status === '未着手' || (t.status !== '完了' && !ev9)) meta.push('🧠 まだ頭の中');
+  if (t.status === '未着手' || (t.status !== '完了' && !ev9)) meta.push('まだ頭の中');   /* 🧰s95：PC（b226）と同じ言葉 */
   if (ev9 && ev9.t) meta.push('📅 ' + ev9.t);
   if (t.due) meta.push('アクション ' + t.due);
   if (t.due2) meta.push('アライメント ' + t.due2);
@@ -5220,18 +5701,11 @@ function tkRow4(t) {
     if (x.textContent === '未着手' || x.textContent === '進行中' || x.textContent === '完了')
       x.classList.toggle('on', x.textContent === v);
   });
+  tkFlips4.set(t, flip4);
   ['未着手', '進行中', '完了'].forEach(s => {
     const c = document.createElement('button');
     c.className = 'chip' + (t.status === s ? ' on' : ''); c.textContent = s;
-    c.addEventListener('click', async () => {
-      if (t.status === s) return;
-      const old = t.status; t.status = s; flip4(s);
-      try { const r = await api({ api: 'taskStatus', id: t.id, status: s });
-        /* ↩️完了だけは戻せる表示（押し間違いの代償が最も大きい） */
-        if (s === '完了' && r.undo) showUndo(r.msg, r.undo, () => tkLoad4(false));
-        tkLoad4(false);
-      } catch (e) { t.status = old; flip4(old); showErr(e.message); }
-    });
+    c.addEventListener('click', () => tkStatus4(t, s));
     b.appendChild(c);
   });
   /* 🔴2026-08-04：📅で予定に入れる／入れてあれば直す。頭から降ろす唯一のレバーなので、
@@ -5280,6 +5754,10 @@ function tkEdit4(t, row) {
   p.querySelector('.e7').value = t.due2 || '';
   p.querySelector('.e3').value = t.kanri || '';
   p.querySelector('.e4').value = t.note || '';
+  /* 🧰s95（PC b226 と同じ）：b0＝この欄を開いた時の値。保存で一緒に送り、別の所で先に直された欄を黙って上書きしない（サーバ apiTaskSave が欄ごとに比べる）。
+   *   先に直されていたら＝触っていない欄はいまの値に入れ替え、b0 をいまの値にする（もう一度押すと、この画面の内容で上書き） */
+  const K9 = ['title', 'due', 'due2', 'kanri', 'note'], E9 = ['.e1', '.e2', '.e7', '.e3', '.e4'];
+  let b0 = {}; K9.forEach(k => { b0[k] = String(t[k] == null ? '' : t[k]); });
   p.querySelector('.e5').addEventListener('click', async () => {
     const ti = (p.querySelector('.e1').value || '').trim();
     const note = p.querySelector('.e6');
@@ -5295,11 +5773,20 @@ function tkEdit4(t, row) {
       const r = await apiPair4({ api: 'taskSave', t: { id: t.id, title: ti, status: t.status,
         due: p.querySelector('.e2').value, due2: p.querySelector('.e7').value,
         kanri: (p.querySelector('.e3').value || '').trim(),
-        salon: t.salon || '', note: p.querySelector('.e4').value || '' } }, { api: 'tasks', done: TKDone4 });
+        salon: t.salon || '', note: p.querySelector('.e4').value || '', base: b0 } }, { api: 'tasks', done: TKDone4 });
       b.disabled = false; b.textContent = 'この内容で直す';
       showOk(r.msg || '直しました'); p.remove();
       if (r.r && r.r.ok) { TK4 = r.r; tkDraw4(); } else tkLoad4(false);
-    } catch (e) { if (ti0) ti0.textContent = old0; b.disabled = false; b.textContent = 'この内容で直す'; say(e.dup ? e.message : '直せませんでした：' + e.message); }
+    } catch (e) {
+      if (ti0) ti0.textContent = old0; b.disabled = false; b.textContent = 'この内容で直す';
+      const nw = e && e.data && (e.data.now || (e.data.w && e.data.w.now));
+      if (nw && typeof nw === 'object') {   // 🧰s95：先に直されていた＝触っていない欄をいまの値へ・b0 もいまの値へ
+        K9.forEach((k, i) => { const el = p.querySelector(E9[i]), v = String(nw[k] == null ? '' : nw[k]); if (el.value === b0[k]) el.value = v; });
+        b0 = {}; K9.forEach(k => { b0[k] = String(nw[k] == null ? '' : nw[k]); });
+        say(e.message); return;
+      }
+      say(e.dup ? e.message : '直せませんでした：' + e.message);
+    }
   });
   row.appendChild(p);
   setTimeout(() => p.querySelector('.e1').focus(), 60);
@@ -5439,15 +5926,25 @@ document.addEventListener('DOMContentLoaded', () => {
   on('tkWhyB', () => { wOpen = !wOpen; wSet(wOpen);
     try { localStorage.setItem('cpTkWhy', wOpen ? '1' : '0'); } catch (e) {} });
   const th = $('tkHead');
-  if (th) th.addEventListener('click', () => {
-    const b = $('tkBody'), c = $('tkChev'); if (!b) return;
-    const open = b.style.display === 'none';
-    b.style.display = open ? '' : 'none';
-    if (c) c.style.transform = open ? '' : 'rotate(-90deg)';
-    try { localStorage.setItem('cp_tk_open', open ? '1' : '0'); } catch (e) {}
-  });
-  try { if (localStorage.getItem('cp_tk_open') !== '1') { $('tkBody').style.display = 'none';   /* b157/s56：既定閉（松原指示「開閉式は全て既定閉」） */
-    const c = $('tkChev'); if (c) c.style.transform = 'rotate(-90deg)'; } } catch (e) {}
+  const tkApply = open => {
+    $('tkBody').style.display = open ? '' : 'none';
+    if ($('tkPreview')) $('tkPreview').classList.toggle('hidden', open);
+    th.setAttribute('aria-expanded', String(open));
+    const c = $('tkChev'); if (c) c.style.transform = open ? '' : 'rotate(-90deg)';
+  };
+  if (th) {
+    let open = false;
+    try { open = localStorage.getItem('cp_tk_open') === '1'; } catch (e) {}
+    tkApply(open);
+    th.addEventListener('click', () => {
+      open = !open;
+      tkApply(open);
+      try { localStorage.setItem('cp_tk_open', open ? '1' : '0'); } catch (e) {}
+    });
+    th.addEventListener('keydown', ev => {
+      if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); th.click(); }
+    });
+  }
   tkLoad4(false);
 });
 
