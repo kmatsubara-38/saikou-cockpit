@@ -1,4 +1,5 @@
-/* s95（2026-12-16）b228〜b231 の同格化＋ギャバン24の束（右下は業務報告1つ・申し送りの机・タスクの base・予定と月の先取り・動く順・知らせの箱と44px）＋敵対監査の直し（下書きの指紋 dh・nd／gone・自動で開いた紙・⚠ の注記と根拠の確かめ・10件の切れ・送った本文・予定と月の読み直し・圏外の通知・メニューと知らせの箱）。版は sw.js の CACHE（cp-shell-v95）から読む */
+/* s96（2026-12-16）申し送りの机：承認済みの方の本文はたたむ（承認待ちの方が先に見える）。その前＝
+   s95（2026-12-16）b228〜b231 の同格化＋ギャバン24の束（右下は業務報告1つ・申し送りの机・タスクの base・予定と月の先取り・動く順・知らせの箱と44px）＋敵対監査の直し（下書きの指紋 dh・nd／gone・自動で開いた紙・⚠ の注記と根拠の確かめ・10件の切れ・送った本文・予定と月の読み直し・圏外の通知・メニューと知らせの箱）。版は sw.js の CACHE（cp-shell-v95）から読む */
 /* b157 R7_pwa Codex gpt-6-astra */
 /* b157 R4_sex Codex gpt-6-astra */
 /* b162 R3_pwa Codex gpt-6-astra */
@@ -1413,7 +1414,11 @@ function ptRow4(x) {
   if (x.st === 'wait' || x.st === 'move') nt('受付 ' + ((x.q && x.q.at) || '') + '　分析シートへ転記しています（ふつうは1分以内）。終わると、申し送りの下書きづくりへ自動で進みます');
   else if (x.st === 'stop') nt('🔴 ' + ((x.q && x.q.at) || '') + ' の登録が止まりました：' + ((x.q && x.q.why) || '理由が記録されていません') + (x.reg ? '\n下の欄からやり直せます' : ''), true);
   else if (x.st === 'done') {   // 🩺s95（PC b228 と同じ）：送った本文（sent・Salesforce の写しが追いつくまではサーバの控え）を出す。どちらも無いときはサーバの1行（nb）
-    if (x.sent) { nt('承認済みです（Salesforce に送ってあります）'); nt(String(x.sent)); }
+    if (x.sent) {   // 📱s96：済んだ方の長い本文で承認待ちの方が下へ押されないように、たたんでおく
+      nt('承認済みです（Salesforce に送ってあります）');
+      const dt = pnd('details'), bd = pnd('div', 'edit-note', String(x.sent)); bd.style.whiteSpace = 'pre-line';
+      dt.appendChild(pnd('summary', 'muted', '送った本文を見る')); dt.appendChild(bd); c.appendChild(dt);
+    }
     else nt(x.nb ? String(x.nb) : '承認済みです（Salesforce に送ってあります）');
   }
   else if (x.st === 'hold' && x.o && !x.o.ok && x.o.msg) nt(String(x.o.msg), true);
