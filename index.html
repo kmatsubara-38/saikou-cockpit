@@ -25,7 +25,7 @@
   <div class="header-sub" id="updatedAt"></div>
 </header>
 
-<div id="errBox" class="err-box hidden"></div>
+<div id="errBox" class="err-box hidden" role="status" aria-live="polite"></div>
 
 <main id="main">
 
@@ -61,22 +61,20 @@
       <div class="hmr"><i>Value</i>事実と解釈を分け、正しさより情熱に振り切る</div>
     </div>
 
-    <!-- 🆕2026-07-24 任務A：今日のスケジュール＝最上部＋開閉式（ヘッダタップ・localStorage cp_sched_open・既定=開・閉時は次の予定1件をヘッダ右に常時表示） -->
     <div class="card card-flat" id="schedCard">
       <div class="sched-head" id="schedHead" role="button" tabindex="0" aria-controls="schedList">
         <span class="sched-title">今日のスケジュール</span>
         <span class="sched-next hidden" id="schedNext"></span>
         <span class="sched-chev" id="schedChev" aria-hidden="true">⌄</span>
       </div>
-      <!-- 🔴2026-08-02 松原指示③：日ごとに前後へ動かせるようにし、カレンダー本体も開けるように -->
-      <!-- 📆b67：日⇄週セグメント（ブラウザ版b63と同格）。‹›は週表示で±7日 -->
+      <ul class="sched hidden" id="scPreview"></ul>
       <div class="sched-nav" id="schedNav">
-        <button class="chip on" id="scVd4">📅 日</button>
-        <button class="chip" id="scVw4">📆 週</button>
         <button class="chip" id="scPrev" aria-label="前へ">‹</button>
         <input type="date" id="scD" aria-label="表示する日">
         <button class="chip" id="scNext" aria-label="次へ">›</button>
         <button class="chip" id="scToday">今日</button>
+        <button class="chip on" id="scVd4">📅 日</button>
+        <button class="chip" id="scVw4">📆 週</button>
         <a class="chip" id="scCal" target="_blank" rel="noopener">📅 カレンダー</a>
       </div>
       <div class="note bad hidden" id="scLinkWarn"></div>
@@ -91,12 +89,17 @@
         <span class="sched-next" id="tkCnt"></span>
         <span class="sched-chev" id="tkChev" aria-hidden="true">⌄</span>
       </div>
+      <div id="tkPreview" class="hidden"></div>
       <div id="tkBody">
         <div class="tk-add">
           <input type="text" id="tkT" placeholder="やること" enterkeyhint="done">
           <!-- 🔴2026-08-05：期限は2本立て。アクション=自分が動く日（必須）／アライメント=擦り合わせの締め（任意） -->
-          <input type="date" id="tkD" aria-label="アクション期限（必須）" title="アクション期限（自分が動く日・必須）">
-          <input type="date" id="tkD2" aria-label="アライメント期限（任意）" title="アライメント期限（擦り合わせの締め・任意）">
+          <label for="tkD">アクション期限 <span aria-hidden="true">＊</span>
+            <input type="date" id="tkD" required aria-label="アクション期限（必須）" title="アクション期限（自分が動く日・必須）">
+          </label>
+          <label for="tkD2">アライメント期限（任意）
+            <input type="date" id="tkD2" aria-label="アライメント期限（任意）" title="アライメント期限（擦り合わせの締め・任意）">
+          </label>
           <button class="btn" id="tkAddBtn">＋ 追加</button>
         </div>
         <!-- 🔴2026-08-04 松原の定義：「残タスク＝脳のリソース（スペース・余裕）を奪っていくもの」。
@@ -375,7 +378,7 @@
             <label>表示</label>
             <select id="plPartnerN"><option value="50">50件</option><option value="100">100件</option><option value="200">200件</option></select>
             <label>並び順</label>
-            <select id="plPartnerO"><option value="contract">契約日（新しい順）</option><option value="contract_asc">契約日（古い順）</option><option value="kanri">管理番号（小さい順）</option><option value="kanri_desc">管理番号（大きい順）</option></select>
+            <select id="plPartnerO"><option value="contract">契約日（新しい順）</option><option value="contract_asc">契約日（古い順）</option><option value="kanri">管理番号（小さい順）</option><option value="kanri_desc">管理番号（大きい順）</option><option value="move">動く順</option></select>
             <span class="plc" id="plPartnerCnt"></span>
           </div>
           <div id="plPartnerR"></div>
@@ -391,7 +394,7 @@
             <select id="plPatientO"><option value="apply">予約申込日（新しい順）</option><option value="apply_asc">予約申込日（古い順）</option><option value="visit">受診日時（新しい順）</option><option value="visit_asc">受診日時（古い順）</option></select>
             <span class="plc" id="plPatientCnt"></span>
           </div>
-          <div class="plctl" style="flex-wrap:wrap"><input id="plRegUrl" type="text" placeholder="一覧に無い方：SF患者リンクを貼る" aria-label="一覧に無い方：SF患者リンクを貼る" style="min-width:0;flex:1;font-size:17px;line-height:1.5"><button id="plRegBtn" type="button" class="btn" style="max-width:100%;white-space:normal;font-size:17px;line-height:1.5">📝 分析シートに登録</button></div><div id="plRegHost" role="status"></div><div id="plPatientR"></div>
+          <div class="plctl pl-register"><input id="plRegUrl" type="text" placeholder="一覧に無い方：SF患者リンクを貼る" aria-label="一覧に無い方：SF患者リンクを貼る" style="min-width:0;width:100%;font-size:17px;line-height:1.5"><button id="plRegBtn" type="button" class="btn" style="max-width:100%;white-space:normal;font-size:17px;line-height:1.5">📝 分析シートに登録</button></div><div id="plRegHost" role="status"></div><div id="plPatientR"></div>
         </div>
       </div>
       <div class="muted" style="margin-top:8px;font-size:12px">担当サロン様（PR担当=松原）からのご紹介のみを表示。進捗はSalesforceの活動記録に残ります</div>
@@ -402,7 +405,7 @@
   <section id="view-notif" class="view hidden">
     <div class="row-between">
       <h2 class="sec-title">🔔 通知</h2>
-      <button class="btn btn-small" id="btnReadAll">すべて既読</button>
+      <button class="btn btn-small hidden" id="btnReadAll">すべて既読</button>
     </div>
     <div id="notifList"><div class="muted pad">読み込み中…</div></div>
   </section>
@@ -613,19 +616,16 @@
 </nav>
 
 <!-- 💬b157/s56 R4_pwa ③FAB＝右下固定（tabbar の上）。押すと下からシートが出て {api:'chatPull'} の結果（サーバでマスク済のHTML）を出す。文脈＝🔎で直近に開いた提携先（app.js の CTX） -->
-<!-- 📝s74（b182）日報ボタン＝右下の下（PC の 📋 と同じ場所）。押すと同じシートに「日付を選んで日報に書く」。🧠ロビンはその上（style.css の #fabChat） -->
-<!-- 🧰s82（b192・2026-11-13 松原指示②③）右下は2つ＝下が「業務報告」（#fabReport・📝＝今の日報の絵）→メニュー（#fabMenu＝日報・週報／残業報告／業務カレンダー）、その上が「文体ラボ」（#fabStyle・✍️）。
-     🗑 🗓業務カレンダー（#fabGcal）と 🧠ロビン（#fabChat）のボタンは外した（業務カレンダーはメニューから同じシート・ロビンは一旦破棄＝戻すときはここに #fabChat を戻し app.js の chatPull の結びつけを戻す） -->
-<button type="button" class="fab" id="fabReport" aria-label="業務報告（残業報告）" aria-haspopup="menu" aria-controls="fabMenu" aria-expanded="false">📝</button>
+<!-- 🧰s95（2026-12-16 松原指示）右下の丸ボタンは「業務報告」（#fabReport・📝）の1つだけ。押すと上へメニュー（日誌・出勤時間報告・レシート・残業報告）。
+     文体ラボ（#fabStyle）はサーバの印（body.st-on）があるときだけメニューに出る。id・開くシート・送信の口は今のまま（項目の見た目だけ丸ボタン→メニューの行） -->
+<button type="button" class="fab" id="fabReport" aria-label="業務報告" aria-haspopup="menu" aria-controls="fabMenu" aria-expanded="false">📝</button>
 <div id="fabMenu" class="fabm" role="menu" aria-label="業務報告" hidden>
-  <button type="button" role="menuitem" data-fab="zangyo">残業報告</button>
+  <button type="button" role="menuitem" id="fabNikki" aria-label="日誌（今日の日誌シートへ）" aria-controls="chatSheet" aria-expanded="false">📔 日誌</button>
+  <button type="button" role="menuitem" id="fabShukkin" aria-label="出勤時間報告（フレックス出勤を Slack へ）" aria-controls="chatSheet" aria-expanded="false">🌅 出勤時間報告</button>
+  <button type="button" role="menuitem" id="fabReceipt" aria-label="レシート報告（写真→OCR転記まで自動）" aria-controls="chatSheet" aria-expanded="false">🧾 レシート</button>
+  <button type="button" role="menuitem" data-fab="zangyo" aria-controls="chatSheet">⏱ 残業報告</button>
+  <button type="button" role="menuitem" id="fabStyle" aria-label="文体ラボ（いつもの僕の文章にする）" aria-controls="chatSheet" aria-expanded="false">✍️ 文体ラボ</button>
 </div>
-<button type="button" class="fab" id="fabStyle" aria-label="文体ラボ（いつもの僕の文章にする）" aria-controls="chatSheet" aria-expanded="false">✍️</button>
-<!-- 🧹s86（b200・2026-11-25 松原指示①②④⑤⑥）業務報告のメニューから「日報・週報」「業務カレンダー」を外した（毎朝の自動が同じ処理をする・シートの中身と口は残す）。
-     右下は下から 業務報告（残業報告）→ 文体ラボ → 📔 日誌 → 🌅 出勤時間報告 → 🧾 レシート（縦に並べる＝重ならない・位置は style.css）。PC は 📔 日誌だけ（出勤・レシートはスマホだけ） -->
-<button type="button" class="fab" id="fabNikki" aria-label="日誌（今日の日誌シートへ）" aria-controls="chatSheet" aria-expanded="false">📔</button>
-<button type="button" class="fab" id="fabShukkin" aria-label="出勤時間報告（フレックス出勤を Slack へ）" aria-controls="chatSheet" aria-expanded="false">🌅</button>
-<button type="button" class="fab" id="fabReceipt" aria-label="レシート報告（写真→OCR転記まで自動）" aria-controls="chatSheet" aria-expanded="false">🧾</button>
 <div id="chatSheet" class="sheet hidden" role="dialog" aria-modal="true" aria-labelledby="chatSheetTitle">
   <div class="sheet-bd" id="chatSheetBd"></div>
   <div class="sheet-pn">
