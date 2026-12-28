@@ -6,7 +6,7 @@
 :root{color-scheme:dark}
 /* 🔴白文字を載せる面は「塗り専用」トークンを使う（PC版 v5.7 と同じ不変条件・2026-07-31）。
  *   金の地には暗い文字を使う。 */
-:root{--accent-fill:#e4c38b}   /* 🏰s54：塗りは金。上に載せる文字は --bg（暗）＝下の .btn-primary 等で指定 */
+:root{--accent-fill:#6ea8ff}   /* 🕰s98：塗りは青（PC b245 と同じ値）。上に載せる文字は --bg（暗）＝下の .btn-primary 等で指定 */
 :root{
   --bg:#f5f5f7;
   --card:#ffffff;
@@ -29,7 +29,9 @@
     --ink:#f2f1ee;
     --sub:#b8b8bd;
     --line:rgba(242,241,238,.13);
-    --accent:#e4c38b;
+    --accent:#6ea8ff;
+    --silver:#ccd2da;
+    --mute:#8c929c;
     --ok:#79dba0;
     --warn:#ff9f0a;
     --bad:#ff453a;
@@ -38,23 +40,12 @@
 
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
-/* ===== 🏞2026-09-06 s53 背景＝松原のCodex画像「ラピュタ遺跡」（PC版 b148 の .vbg::before と同じ絵・同じ暗さ） =====
- * 🔴PWAには未来の絵（写真の球）が元から無い＝背景1枚だけを同格にする。app.js は1行も触らない（静的CSSだけ）。
- * 🔴画像は 900x507・明るさ0.65・彩度0.82・q70（実測 平均L 0.0297・最大 0.376）＝白より暗い。
- *   その上に帳（上50%／中22%／下58%の黒）を固定で重ねる＝上部の見出しと下部のタブバーの読みやすさを先に守る。
- * 🔴body の背景を透明にしないと、body 自身の黒が ::before（z-index:-1）の**上**に描かれて絵が消える
- *   （ルートの重なり順＝ html の地 → 負のz-index → ブロックの背景）。html の --bg は残す＝画像が来るまでの地。
- * 🔴カード（.card）は不透過のまま＝文字はカードの上・絵はカードの隙間にだけ見える。 */
-body{background:transparent}
-body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:url(bg.jpg) center/cover no-repeat}
-body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(180deg,rgba(0,0,0,.50) 0%,rgba(0,0,0,.22) 34%,rgba(0,0,0,.22) 66%,rgba(0,0,0,.58) 100%)}
-/* 🔴縦持ち（スマホの常態）は縦用の切り出し（bg_p.jpg・720x1280）＝横900pxを cover で5倍に引き伸ばさない（DPR3でぼける＋大樹の幹しか映らない） */
-@media(orientation:portrait){body::before{background-image:url(bg_p.jpg)}}
+/* 🕰s98（PC b245 と同じ）：背景の写真（bg.jpg・bg_p.jpg・s53）は外した＝地の色だけ。絵のファイルは残してある（戻すときは s97 のこの場所） */
 /* 🔴カードの外に居る「素の文字」（掲示・節見出し・注記・設定文）に自分の面を配る＝PC版のプレートと同じ思想。
  *   敵対検証（2026-09-06）の実測：面が無いと --sub（注記）が絵の明るい所で 4.5:1 を割る。--card を78%で敷けば全域で届く。
  *   .card と .tabbar は元から不透過。.err-box は 12% の赤だけだったので --card を土台に敷き直す。.btn の --line は薄い線色＝
  *   絵の上では透けるので --card を混ぜて面にする（色相は変えない）。 */
-.hmis,.sec-title,main>.muted,.setup-desc{background:color-mix(in srgb,var(--card) 78%,transparent);border-radius:var(--radius);padding:6px 10px}
+.sec-title,main>.muted,.setup-desc{background:color-mix(in srgb,var(--card) 78%,transparent);border-radius:var(--radius);padding:6px 10px}
 .sec-title{margin:20px 0 10px}
 .btn{background:color-mix(in srgb,var(--line) 55%,var(--card))}
 body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
@@ -456,8 +447,6 @@ select,input[type=date],input[type=text],input:not([type]),input[type=number]{wi
  * 左右の余白は main（padding:8px 16px）が持つので、ここでは持たない。 */
 /* 🧭b149/s53（2026-09-06 松原「左揃えのまま中央に」）＝箱を中身の幅に縮めて中央へ（PC版と同じ width:fit-content＋margin auto） */
 /* 🧰s95：ギャバン24の「理念を畳む」は採らない（番人 v76＝4行は静的・押し面なし・app.js に1行も足さない）。字だけ4段の 17px／13px にそろえる */
-.hmis{max-width:800px;width:fit-content;margin:0 auto 12px;padding:0 0 0 12px;border-left:2px solid var(--accent-fill);
-  font-size:17px;font-weight:600;line-height:1.55;color:var(--ink)}
 /* 🧭2026-09-06 s52 MVVの4行（PC版 b147 の .hmr と同格）。ラベルは <i>（クラス無し）＝小さく薄く等幅の列。
  *   色は --sub（PC版と同じ名前・同じ役割の既存トークン）。新しいトークンは足していない。 */
 .hmr{display:flex;gap:9px;align-items:baseline}
@@ -521,6 +510,39 @@ main{padding-bottom:calc(88px + 56px)}
 .cpSnd.ok{border-color:var(--ok);color:var(--ok)}
 .cpSnd.ng{border-color:var(--bad);color:var(--bad);white-space:normal}
 .cpTmp{opacity:.55;pointer-events:none}
+/* ===== 🕰s98 ホームの新しい1画面目（PC b245 と同じ値：青が主役・シルバー・グレー、細い線で区切る・箱と影は使わない） ===== */
+.hmM{display:block;width:100%;min-height:44px;padding:4px 0;border:0;background:none;color:var(--ink);text-align:center;cursor:pointer;
+  font:600 19px/1.6 "Hiragino Mincho ProN","Yu Mincho",YuMincho,"Noto Serif CJK JP",serif;word-break:auto-phrase;text-wrap:balance}
+.hmM i{display:block;font:600 12px/1.6 sans-serif;color:var(--silver)}
+.nz4{padding:12px 0;border-top:1px solid var(--line)}
+.nz4 p{margin-bottom:10px;text-align:center;color:var(--silver);font-size:15px}
+.hmIn{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin:8px 0 0;border:solid var(--line);border-width:1px 0}
+.hmIn button{min-width:0;min-height:48px;padding:0;border:0;border-left:1px solid var(--line);background:none;color:var(--ink);font-family:inherit;font-size:clamp(11px,3.2vw,14px);font-weight:600;line-height:1.4;white-space:nowrap;cursor:pointer}
+.hmIn button:first-child{border-left:0}
+.hmIn button:active,.hmM:active{color:var(--accent)}
+.dl4{display:flex;align-items:center;justify-content:center;gap:18px;min-height:172px;padding:12px 0}
+.dl4 svg{flex:none;width:148px;height:148px}
+.dl4 text{fill:var(--ink);font-size:70px;font-weight:300;text-anchor:middle;font-variant-numeric:tabular-nums}
+.dl4 p{font-size:13px;line-height:1.5;color:var(--sub)}
+.dl4 .g{font-size:20px;font-weight:300;color:var(--ink);font-variant-numeric:tabular-nums}
+.dl4 .d{margin-top:6px}
+.dl4 .d span{white-space:nowrap}
+#view-home .card{background:none;border-radius:0;border-top:1px solid var(--line);padding-left:0;padding-right:0}
+#view-home .sched-title,#view-home .card-label{color:var(--silver)}
+.tk-au .tk-main{flex:1 0 100%}   /* ボタンは文の下・左＝右下の丸ボタンに重ならない */
+.au-t{display:block;width:100%;min-height:32px;padding:0;border:0;background:none;color:var(--accent);font-family:inherit;font-size:17px;font-weight:600;line-height:1.5;text-align:left;cursor:pointer}
+/* 終えた瞬間＝青い線が左から右へ→グレーになる */
+.tk-fin .tk-title{background:linear-gradient(var(--accent),var(--accent)) 0 55%/100% 1.5px no-repeat;color:var(--mute);animation:tkFin4 .3s ease-out;transition:color .3s ease .3s}
+@keyframes tkFin4{from{background-size:0 1.5px}}
+@media(prefers-reduced-motion:reduce){.tk-fin .tk-title{animation:none;transition:none}}
+.hd-g{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+.hd-g label{display:block;min-width:0;margin-top:8px;font-size:13px;color:var(--sub)}
+.hd-g .w{grid-column:1/-1}
+.hd-g input,.hd-g select,.hd-g textarea{display:block;width:100%;min-width:0;margin:4px 0 0;font-size:16px}
+.hd-g textarea{height:15em}
+#chatSheetBody>.note{margin-top:8px;font-size:13px;line-height:1.55;color:var(--sub)}
+#chatSheetBody>.note.bad{color:var(--bad)}
+.fab{border-color:var(--silver);background:var(--card);color:var(--ink)}
 @media(prefers-reduced-motion:reduce){
 .rv,html.jsok .rv,html.jsok .rv.rdy,html.jsok .rv.in{opacity:1;transform:none;transition:none}
 .sheet-pn,.sheet.on .sheet-pn{opacity:1;transform:none;transition:none}
