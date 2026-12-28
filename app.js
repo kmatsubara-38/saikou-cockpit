@@ -374,6 +374,7 @@ function shkLite4(d) {
 function saveCache(key, data) {
   try { localStorage.setItem(key, JSON.stringify({ ts: Date.now(), data: piiLite4(key, data) })); } catch (e) {}
 }
+function cacheDay4(key) { try { return new Date(JSON.parse(localStorage.getItem(key)).ts + 9 * 3600e3).toISOString().slice(0, 10); } catch (e) { return ''; } }   // 🕰s98 控えを取った日
 function readCache(key) {
   try { const v = JSON.parse(localStorage.getItem(key)); return v && v.data; } catch (e) { return null; }
 }
@@ -525,7 +526,8 @@ function renderHome(d, gaugesOnly = false) {
   try { dlyBand4(d && d.dly); } catch (eD) {}
   if (hmYm === ymNow()) renderGauges(d);
   const today = todayYmd();
-  if (!gaugesOnly && scYmd4() === today && scDayKey4 === today && !scPending4) scHome4(d, today);
+  if (!d.old4) { DLB4 = !!d.schedErr; if (!d.schedErr) dlSet4(today, d.sched || []); dlDraw4(); }   // 🕰s98：別の日を見ていても文字盤は今日
+  if (!gaugesOnly && !d.old4 && !document.querySelector('#schedList .evp') && scYmd4() === today && scDayKey4 === today && !scPending4) scHome4(d, today);
   setBadge(d.notifUnread || 0);
   if (hmYm === ymNow()) $('updatedAt').textContent = (d.updated ? '更新 ' + d.updated : '') + (APP_VER ? ' · ' + APP_VER : '');
   pqmWarm4();
@@ -603,6 +605,7 @@ function schedApply(open) {
   if (c) c.style.transform = open ? '' : 'rotate(-90deg)';
   const rows = open ? [] : scUpcoming4(ymd);
   scPreview4(rows);
+  dlDraw4();   // 🕰s98：予定が替わるたびに文字盤も（往復0）
   if (n) {
     n.classList.toggle('hidden', open);
     const next = rows.find(x => !x.s.routine) || rows[0];
@@ -638,6 +641,7 @@ if ($('schedHead')) {
 
 async function loadHome(gaugesOnly = false) {
   const cached = readCache(LS.HOME);
+  if (cached && cacheDay4(LS.HOME) !== todayYmd()) { cached.old4 = 1; cached.sched = []; }   // 🕰s98：前の日の控えを今日の予定として出さない（計器の数だけ使う）
   if (cached) renderHome(cached, gaugesOnly);
   if (!gaugesOnly) setTimeout(ptPre4, 600);   // 🧰s95 起動と同時に、患者様タブの机も裏で読み始める（1回だけ・下の scPre4Go は読めなかった時のもう1回）
   try {
@@ -647,7 +651,8 @@ async function loadHome(gaugesOnly = false) {
     if (!d.schedErr) SCD4[todayYmd()] = { items: d.sched || [], at: Date.now(), g: SCG4 };   // 🧰s95：今日へ戻る日送りは往復0（メモリだけ）
     scPre4Go();
   } catch (e) {
-    if (!gaugesOnly && !cached && scYmd4() === todayYmd() && !scPending4 && !scReady4) {
+    DLB4 = true; dlDraw4();   // 🕰s98：「読んでいます」のままにしない
+    if (!gaugesOnly && (!cached || cached.old4) && scYmd4() === todayYmd() && !scPending4 && !scReady4) {
       $('schedList').innerHTML = '<li class="muted">取得失敗</li>';
       schedApply(schedOpen());
     }
@@ -4046,6 +4051,8 @@ function sheetOpen(from, title, mode) {
 function sheetClose() {
   const s = $('chatSheet'); if (!s) return;
   s.classList.remove('on'); s.classList.add('hidden');
+  if ((sheetMode4 === 'shukkin' || sheetMode4 === 'nippo') && TK4 && (TK4.au || []).length) tkLoad4(false, 1);   // 🔔s98：送った後は自動の行を消す（行が出ている時だけ1往復）
+  if (sheetMode4 === 'hand') { HDT4 = null; const hb = $('chatSheetBody'); if (hb) hb.textContent = ''; }   // 🤲s98：閉じたら依頼文を残さない
   if (typeof document !== 'undefined' && document.body) document.body.classList.remove('sheet-open');
   FAB4.forEach(id => { const f = $(id); if (f) f.setAttribute('aria-expanded', 'false'); });
   const f = $('fabReport'); if (f) f.focus();   // 🧰s95：メニューの項目は閉じると見えない＝いつも業務報告の丸ボタンへ戻す
@@ -5320,7 +5327,7 @@ async function scLoad4() {
   } catch (e) {
     if (seq === scSeq4) ul.replaceChildren(pnd('li', 'muted', '⚠️ ' + e.message));
   } finally {
-    if (seq === scSeq4) { scPending4 = 0; schedApply(schedOpen()); }
+    if (seq === scSeq4) { scPending4 = 0; if (ymd === todayYmd()) DLB4 = !scReady4; schedApply(schedOpen()); }
   }
 }
 /* ②Meet つきの1行（renderHomeからも使う＝表示の作り方を1つにする） */
@@ -5580,12 +5587,14 @@ function scForm4(p, r) {
 
 /* ── ① タスク ── */
 let TK4 = null, TKDone4 = false, TKBrain4 = false;
-async function tkLoad4(loud) {
+async function tkLoad4(loud, q) {   // q＝裏の読み直し（直している欄が開いていれば、一覧だけ描き直さない）
   if (!$('tkList')) return;
   try {
     const r = await api({ api: 'tasks', done: TKDone4 });
     if (!r || !r.ok) { if (loud) showErr((r && r.msg) || '読み込めませんでした'); return; }
-    TK4 = r; tkDraw4();
+    TK4 = r; TKD4 = todayYmd();
+    if (q && document.querySelector('#tkList .tk-panel')) { tkCnt4(); auDraw4(); tkPreview4(); return; }
+    tkDraw4();
   } catch (e) { if (loud) showErr(e.message); }
 }
 /* 🧠2026-08-04 松原の定義：「残タスク＝脳のリソース（スペース・余裕）を奪っていくもの」。
@@ -5625,6 +5634,155 @@ function tkBrain4() {
       ? 'このまま残れば——未着手' + ye + '件は開いたループとして回り続け（ツァイガルニク効果）、「決めたのに動いていない」記録が自己効力感を目減りさせます。特効薬は最初の5分だけの着手＝進行中に変わった瞬間、ループは閉じ始めます。'
       : '同時に抱えられるのは4つ前後。進行中' + mi + '件は📅で置き場所を決めると頭から降ります。');
 }
+/* ════════ 🕰s98 ホームの新しい1画面目（PC b244〜b247 と同じ中身・スマホの形） ════════
+ *   文字盤＝8時〜20時が時計の1周。もう届いている今日の予定（lastSched）から描く＝往復0。1分に1回・隠れている間は止める。
+ *   別の日を見ている間は、今日の最後の中身（DLE4）で描き続ける。 */
+var DLT4 = 0, DLE4 = null, DLB4 = false, DCK4 = todayYmd(), DHM4 = DCK4, DAT4 = 0, TKD4 = '';   // 🔴var のまま＝起動の時、控えの表示がこの行より先に走る（let だと止まる）
+function dlSet4(y, list) {
+    const E = [];
+    E.z = list.some(s => !s.who) ? 1 : 0;
+    list.forEach(s => {
+      if (s.who || s.routine) return;
+      const m = String(s.t || '').match(/(\d+):(\d+)(?:\D+(\d+):(\d+))?/); if (!m) return;
+      const a = +m[1] * 60 + +m[2]; let b = m[3] ? +m[3] * 60 + +m[4] : a + 30; if (b <= a) b = 1440;
+      E.push([a, b]);
+    });
+    E.sort((a, b) => a[0] - b[0]);
+    DLE4 = { y, E };
+}
+function dlEv4(y) {
+  if (scReady4 && scDayKey4 === y) dlSet4(y, lastSched);
+  return DLE4 && DLE4.y === y ? DLE4.E : null;
+}
+function dlDraw4() {
+  const h = $('dl4'); clearTimeout(DLT4); if (!h || document.hidden) return;
+  const d = new Date(Date.now() + 9 * 3600e3), c = d.getUTCHours() * 60 + d.getUTCMinutes(), E = dlEv4(d.toISOString().slice(0, 10));
+  let o = '';
+  const P = (r, t) => { const a = t * Math.PI / 360; return (180 + r * Math.sin(a)).toFixed(1) + ' ' + (180 - r * Math.cos(a)).toFixed(1); };
+  const L = (a, b, t, k, w) => { o += `<path d="M${P(a, t)}L${P(b, t)}" stroke="var(--${k})" stroke-width="${w}"/>`; };
+  const A = (s, t, k, w) => { t = Math.min(t, s + 719); o += `<path d="M${P(148, s)}A148 148 0 ${t - s > 360 ? 1 : 0} 1 ${P(148, t)}" fill="none" stroke="var(--${k})" stroke-width="${w}"/>`; };
+  for (let i = 0; i < 60; i++) { const m = 480 + i * 12; L(i % 5 ? 168 : 162, 174, m, m < c ? 'mute' : 'silver', i % 5 ? 1 : 2.4); }
+  o += '<circle cx="180" cy="180" r="148" fill="none" stroke="var(--line)" stroke-width="1.6"/>';
+  let nx = null, nw = null;
+  (E || []).forEach(e => { if (!nw && e[0] <= c && c < e[1]) nw = e; if (!nx && e[0] > c) nx = e; });
+  (E || []).forEach(e => { const s = Math.max(e[0], 480), t = Math.min(e[1], 1200); if (t > s) A(s, t, e[1] <= c ? 'mute' : e === (nw || nx) ? 'accent' : 'silver', e[1] <= c ? 6 : 14); });
+  L(104, 160, c, 'accent', 3.4);
+  const f = x => Math.floor(x / 60) + ':' + ('0' + x % 60).slice(-2);
+  const a = nw ? 'いまの予定が終わるまで' : nx ? '次の予定まで' : E ? (E.length ? '今日の予定は終わりました' : E.z ? '時刻の決まった予定はなし' : '今日の予定はありません') : DLB4 ? '予定を読めませんでした' : '予定を読んでいます';
+  const b = nw ? f(nw[1] - c) : nx ? f(nx[0] - c) : f(c), g = nw ? f(nw[1]) + ' まで' : nx ? f(nx[0]) + ' から' : 'いまの時刻';
+  h.innerHTML = `<svg viewBox="0 0 360 360" role="img" aria-label="${a} ${b}（${g}）">${o}<text x="180" y="206">${b}</text></svg><div><p>${a}</p><p class="g">${g}</p><p class="d">${d.getUTCMonth() + 1}月${d.getUTCDate()}日（${'日月火水木金土'.charAt(d.getUTCDay())}）　<span>いま ${f(c)}</span></p></div>`;
+  DLT4 = setTimeout(dlTick4, 6e4 - Date.now() % 6e4 + 200);
+}
+/* 日付が替わったら（夜から朝へ開きっぱなし）、先頭を読み直す。DCK4＝予定の欄の「今日」・DHM4＝文字盤と数の「今日」・TKD4＝一覧を最後に読めた日。
+ *   替わり目に1回。読めなかった分だけ、画面に戻った時か電波が戻った時にもう1回（1分ごとの刻みでは読まない） */
+function dayChk4(back) {
+  if (document.hidden) return;
+  const y = todayYmd(), was = DCK4, mv = was !== y && !document.querySelector('#schedList .evp'), nw = DHM4 !== y, re = back && (back === 'online' || Date.now() - DAT4 > 3000);   // 電波が戻った合図は間引かない
+  if (mv) {   // 予定を直している間は、予定の欄の日を動かさない（閉じた後の刻みで動く）
+    DCK4 = y;
+    const e = $('scD'); if (e && e.value === was) e.value = y;
+    if (scDayKey4 === was) { scSeq4++; scPending4 = 0; scDayKey4 = y; scReady4 = false; lastSched = []; const u = $('schedList'); if (u) u.innerHTML = '<li class="muted">読み込み中…</li>'; schedApply(schedOpen()); }
+    if (was.slice(0, 7) !== y.slice(0, 7)) { if (hmYm === was.slice(0, 7)) hmYm = y.slice(0, 7); const o = $('hmSel'); if (o) o.textContent = ''; hmSelSync(); }   // 月をまたいだら計器も新しい月へ
+  }
+  if (nw) { DHM4 = y; tkCnt4(); auDraw4(); }
+  const tk = (nw || re) && TKD4 !== y, hm = mv || nw || (re && DLB4);
+  if (tk || hm) DAT4 = Date.now();
+  if (tk) tkLoad4(false, 1);
+  if (hm) loadHome();
+}
+function dlTick4(ev) { dayChk4(ev && ev.type); dlDraw4(); }
+document.addEventListener('visibilitychange', dlTick4);
+if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('online', dlTick4);
+/* 見出しの数を、押した瞬間に動かす差分。終えた数を減らすのは今日終えた物だけ（PC の tkNum と同じ） */
+function tkDelta4(t, from, to) {
+  const y = todayYmd(), d = { tdone: to === '完了' ? 1 : from === '完了' && t.updated === y ? -1 : 0 };
+  d[from] = -1; d[to] = 1;
+  if (t.due && t.due < y) d.over = (from === '完了' ? 1 : 0) - (to === '完了' ? 1 : 0);
+  return d;
+}
+function tkMove4(c, d, k) { if (!c || !TK4 || TK4.count !== c) return; Object.keys(d).forEach(x => { if (c[x] != null) c[x] += d[x] * k; }); tkCnt4(); }   // 一覧が入れ替わっていたら触らない（新しい数が正しい）
+/* 入口＝患者様の一覧の決まった所へ（PC の hmJump と同じ行き先） */
+function hmJump4(id) {
+  const s = $('plKind'), t = document.querySelector('.tab[data-view="pipe"]'); if (!s || !t) return;
+  s.value = 'Patient'; t.click();
+  const n = $(id); if (n && n.scrollIntoView) n.scrollIntoView({ block: 'center' });
+}
+function npDay4(d) { if (!npBusy4) { npMode4 = 'daily'; npDays4 = [d]; npMon4 = d.slice(0, 7); } nippoOpen(); }
+/* 🔔自動のやる事（PC b246）＝行はサーバが {api:'tasks'} に載せる au（{k,d,t,w}）。日付が替わった一覧の行は出さない */
+function auDraw4() {
+  const h = $('tkAu'); if (!h) return;
+  h.textContent = '';
+  if (!TK4 || TK4.today !== todayYmd()) return;
+  (TK4.au || []).forEach(x => {
+    const r = pnd('div', 'tk-row tk-au'), m = pnd('div', 'tk-main'), a = pnd('button', 'au-t', x.t), b = pnd('button', 'chip', '今日は出さない');
+    a.type = b.type = 'button';
+    a.addEventListener('click', () => { if (x.k === 'sk') shukkinOpen4(); else npDay4(x.d); });
+    b.addEventListener('click', () => auOff4(x, r));
+    m.append(a, pnd('div', 'tk-meta', x.w)); r.append(m, b); h.appendChild(r);
+  });
+}
+async function auOff4(x, r) {
+  r.style.display = 'none';
+  try { const j = await api({ api: 'autoOff', key: x.k, d: x.d }); if (TK4) TK4.au = (TK4.au || []).filter(y => y.k !== x.k); showOk(j.msg || '今日は出しません'); auDraw4(); }
+  catch (e) { r.style.display = ''; showErr(e.message); }
+}
+/* 「残す」＝60日より長く動いていない「進行中」を続ける（PC の tkKeep） */
+async function tkKeep4(t, b) {
+  b.disabled = true;
+  try { const j = await api({ api: 'taskStatus', id: t.id, status: '残す' }); t.old = ''; showOk(j.msg); tkDraw4(); }
+  catch (e) { b.disabled = false; showErr(e.message); }
+}
+/* ════════ 🤲人に渡す（PC b247 と同じ文・同じ口）＝依頼文を型から組んで、直して、コピーするまで。送る口は無い ════════ */
+var HDT4 = null;
+function hdDay4(d) { return d.replace(/-/g, '/') + '（' + '日月火水木金土'[new Date(d + 'T00:00:00Z').getUTCDay()] + '）'; }
+function hdText4(r, to, why, due) {
+  const L = []; if (to) L.push(to);
+  L.push('お疲れ様です！', 'いつも有り難うございます🍀', '', why, '', '▼お願いしたいこと', r.title);
+  if (r.salon) L.push('（提携先：' + r.salon + (r.salon.slice(-1) === '様' ? '' : ' 様') + '）');
+  L.push('', '▼期限', due ? hdDay4(due) : 'ご都合のよい日を教えてください', '', '▼最初の1つ', 'このメッセージに「受け取りました」とだけ返信をお願いします。', '', '▼終わったら', '「完了」と一言お願いします🤝', '迷う所があれば、そこは私が引き取りますので遠慮なく教えてください。');
+  return L.join('\n');
+}
+function hdN4(L) { return '渡した数：' + ((L || []).map(x => +x[0].slice(5) + '月 ' + x[1] + '件').join('　') || 'まだありません'); }
+async function hdOpen4(t) {
+  const box = $('chatSheetBody'); if (!box) return;
+  sheetOpen('fabReport', '🤲 人に渡す（依頼文をつくる）', 'hand');
+  HDT4 = t; box.textContent = '';
+  const nt = pnd('div', 'note', '患者様のお名前が入っていないか確かめています（数秒）'); box.appendChild(nt);
+  try { const r = await api({ api: 'taskHand', id: t.id, step: '' }); if (HDT4 === t && nt.isConnected) hdDraw4(box, t, r, nt); }
+  catch (e) { if (nt.isConnected) { nt.className = 'note bad'; nt.textContent = e.message; } }
+}
+function hdDraw4(box, t, r, nt) {
+  let ed = 0;
+  const td = todayYmd(), g = pnd('div', 'hd-g'); box.appendChild(g);
+  const fd = (l, e, w) => { const b = pnd('label', w ? 'w' : '', l); b.appendChild(e); g.appendChild(b); return e; };
+  const md = /受診|初診|再診|来院|診察|通院|治療|患者|フォロー|カウンセリング|相談|夫妻|紹介|問診|検査|予約/.test(t.title.replace(/受診アドバイザー/g, ''));
+  nt.className = r.nm && !md ? 'note' : 'note bad';
+  nt.textContent = (md ? '患者様の件のようです。敬称のないお名前は自動で伏せられません。' : '') + (r.nm ? (r.cut ? 'お名前らしい所を伏せました（元の件名：' + t.title + '）。' : '') : '患者様の名簿が読めないか古いため、照らし合わせができていません。') + '患者様のお名前が入っていないか、コピーの前に見てください。送るのは松原さんです';
+  const to = fd('誰に渡しますか', document.createElement('input')); to.type = 'text'; to.placeholder = '例：◯◯さん';
+  const du = fd('いつまでに', document.createElement('input')); du.type = 'date'; du.min = td; du.value = r.due >= td ? r.due : '';
+  const wh = fd('その方にお願いする理由', document.createElement('select'), 1);
+  ['この件で、お力を貸して頂きたくご連絡しました。', 'この件を一番よく知っている方にお願いしたく、ご連絡しました。', '安心してお任せできる方にお願いしたく、ご連絡しました。', '違う目で見て頂くと、もっと良くなると思いご連絡しました。'].forEach(x => wh.appendChild(pnd('option', '', x)));
+  const ta = fd('依頼文（ここで直せます）', document.createElement('textarea'), 1);
+  const mk = () => { ta.value = hdText4(r, to.value.trim(), wh.value, du.value); }, up = () => { if (!ed) mk(); };
+  const bx = pnd('div', 'row-wrap'), cp = pnd('button', 'btn btn-primary', 'コピーする'), re = pnd('button', 'btn hidden', '上の欄から作り直す'), ct = pnd('div', 'note', hdN4(r.last));
+  to.addEventListener('input', up); wh.addEventListener('change', up); du.addEventListener('change', up);
+  ta.addEventListener('input', () => { ed = 1; re.classList.remove('hidden'); });
+  re.addEventListener('click', () => { ed = 0; re.classList.add('hidden'); mk(); });
+  cp.addEventListener('click', async () => {
+    if (!ta.value.trim() || !(await hdCopy4(ta))) { showErr('コピーできませんでした'); return; }
+    showOk('コピーしました'); hdDone4(t, ct);
+  });
+  bx.append(cp, re); box.append(bx, ct); mk();
+}
+/** コピーできた時だけ true（できていないのに「渡した」と数えない） */
+async function hdCopy4(ta) {
+  try { if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(ta.value); return true; } } catch (e) {}
+  try { ta.focus(); ta.select(); return document.execCommand('copy') === true; } catch (e) { return false; }
+}
+async function hdDone4(t, ct) {
+  try { const x = await api({ api: 'taskHand', id: t.id, step: 'done' }); ct.className = 'note'; ct.textContent = hdN4(x.last) + (x.already ? '（この件は今日もう数えています）' : ''); tkLoad4(false); }
+  catch (e) { ct.className = 'note bad'; ct.textContent = 'コピーはできています。渡した記録は残せませんでした：' + e.message; if (!ct.isConnected) showErr(ct.textContent); }
+}
 const tkFlips4 = new WeakMap();
 function tkPreview4() {
   const host = $('tkPreview');
@@ -5641,33 +5799,41 @@ function tkPreview4() {
       (date === t.due ? 'アクション ' : 'アライメント ') + date));
     const done = pnd('button', 'chip', '完了');
     done.type = 'button';
-    done.addEventListener('click', () => tkStatus4(t, '完了'));
+    done.addEventListener('click', () => tkStatus4(t, '完了', row));
     row.append(main, done);
     host.appendChild(row);
   }
 }
-async function tkStatus4(t, s) {
+async function tkStatus4(t, s, row) {
   if (t.status === s) return;
   const flip4 = v => {
     const flip = tkFlips4.get(t);
     if (flip) flip(v);
-    tkPreview4();
+    if (go) { t.updated = up; tkMove4(c0, dl, -1); if (row) row.classList.remove('tk-fin'); tkPreview4(); }   // 失敗＝数も線も元へ
+    else if (v === '完了' && row) { row.classList.add('tk-fin'); setTimeout(tkPreview4, 700); } else { if (row) row.classList.remove('tk-fin'); tkPreview4(); }   // 🕰s98：閉じた一覧でも、線が引かれるのを見せてから消す
   };
-  const old = t.status; t.status = s; flip4(s);   // 即時の反映は await より前（番人 v43）
+  let go = 0;
+  const ok = t.ok4 || (t.ok4 = { s: t.status, u: t.updated }), old = ok.s, up = ok.u, c0 = TK4 && TK4.count, dl = tkDelta4(t, t.status, s);   // 戻し先＝サーバが最後に認めた状態（続けて押して両方失敗しても、嘘の「完了」を残さない）
+  if (s === '完了') t.updated = todayYmd();
+  tkMove4(c0, dl, 1); t.status = s; flip4(s); go = 1;   // 即時の反映は await より前（番人 v43）
   try {
     const r = await api({ api: 'taskStatus', id: t.id, status: s });
+    t.ok4 = { s, u: t.updated };
     if (s === '完了' && r.undo) showUndo(r.msg, r.undo, () => tkLoad4(false));
     tkLoad4(false);
   } catch (e) { t.status = old; flip4(old); showErr(e.message); }
 }
+/* 🕰s98：見出しの数。今日終えた数は、押した瞬間に1進む */
+function tkCnt4() {
+  const cnt = $('tkCnt'), c = TK4 && TK4.count; if (!cnt || !c) return;
+  cnt.innerHTML = ''; cnt.appendChild(pnd('span', 'tk-summary', (c.tdone > 0 && TK4.today === todayYmd() ? '今日 終えた数 ' + c.tdone + '／' : '') + '未着手 ' + (c['未着手'] || 0) + '／進行中 ' + (c['進行中'] || 0)));
+  if (c.over) cnt.appendChild(pnd('span', 'tk-over', '　期限切れ ' + c.over));
+}
 function tkDraw4() {
-  const host = $('tkList'), cnt = $('tkCnt');
+  const host = $('tkList');
   if (!host || !TK4) return;
   host.innerHTML = '';
-  if (cnt) {
-    cnt.innerHTML = ''; cnt.appendChild(pnd('span', 'tk-summary', '未着手 ' + (TK4.count['未着手'] || 0) + '／進行中 ' + (TK4.count['進行中'] || 0)));
-    if (TK4.count.over) cnt.appendChild(pnd('span', 'tk-over', '　🔴期限切れ ' + TK4.count.over));
-  }
+  tkCnt4(); auDraw4();
   tkPreview4();
   tkBrain4();
   const bt = $('tkBrainTgl'); if (bt) bt.className = 'chip' + (TKBrain4 ? ' on' : '');
@@ -5692,6 +5858,9 @@ function tkRow4(t) {
   if (ev9 && ev9.t) meta.push('📅 ' + ev9.t);
   if (t.due) meta.push('アクション ' + t.due);
   if (t.due2) meta.push('アライメント ' + t.due2);
+  const od = t.old && t.status === '進行中';   // 🔔s98（PC b246）：60日より長く動きなし
+  if (od) meta.unshift(t.old + 'から動きなし');
+  if (t.h) meta.unshift('渡した ' + t.h);   // 🤲s98（PC b247）
   if (t.salon) meta.push(t.salon); else if (t.kanri) meta.push('#' + t.kanri);
   if (meta.length) {
     const mm = document.createElement('div');
@@ -5703,11 +5872,13 @@ function tkRow4(t) {
   d.appendChild(m);
   const b = document.createElement('div'); b.className = 'tk-btns';
   /* ⚡第4手のPWA同格化（2026-08-07）：押した瞬間に色が変わる。 */
+  if (od) { const kp = pnd('button', 'chip', '残す'); kp.type = 'button'; kp.addEventListener('click', () => tkKeep4(t, kp)); b.appendChild(kp); }
+  if (t.status !== '完了') { const hd = pnd('button', 'chip', '渡す'); hd.type = 'button'; hd.addEventListener('click', () => hdOpen4(t)); b.appendChild(hd); }
   const flip4 = v => b.querySelectorAll('.chip').forEach(x => {
     if (x.textContent === '未着手' || x.textContent === '進行中' || x.textContent === '完了')
       x.classList.toggle('on', x.textContent === v);
   });
-  tkFlips4.set(t, flip4);
+  tkFlips4.set(t, v => { flip4(v); d.classList.toggle('tk-fin', v === '完了'); });
   ['未着手', '進行中', '完了'].forEach(s => {
     const c = document.createElement('button');
     c.className = 'chip' + (t.status === s ? ' on' : ''); c.textContent = s;
@@ -5912,6 +6083,9 @@ document.addEventListener('DOMContentLoaded', () => {
   try { if (localStorage.getItem('cpScV4') === 'week') scView4('week'); } catch (e) {}
   /* 🗑b120：ここに `shushin4(); nd4Load(); oq4Load();` が在った（修身レイヤーの起動）。
    *   2026-08-20 松原「機能していないから」＝カードごと撤廃したので起動点も撤去。 */
+  on('hmM4', () => { const n = $('nz4'), o = n.classList.contains('hidden'); n.classList.toggle('hidden', !o); $('hmM4').setAttribute('aria-expanded', String(o)); });   // 🕰s98
+  document.querySelectorAll('#hmIn4 [data-in]').forEach(b => b.addEventListener('click', () => { const k = b.dataset.in;
+    if (k === 'moushi') hmJump4('msbHost'); else if (k === 'shokai') hmJump4('plRegUrl'); else if (k === 'shukkin') shukkinOpen4(); else if (k === 'nippo') nippoOpen(); else receiptOpen4(); }));
   on('tkAddBtn', tkAdd4);
   const ti = $('tkT');
   if (ti) ti.addEventListener('keydown', ev => { if (ev.key === 'Enter' && !ev.isComposing && ev.keyCode !== 229) tkAdd4(); });   // ⚡s72：日本語変換の確定の Enter では送らない

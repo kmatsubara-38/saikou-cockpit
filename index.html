@@ -54,12 +54,18 @@
            番人 verify_v76_mvv.js が、PC版・PWA・正本ファイルの**3者を1文字一致**で照合する。
          🔴静的HTMLで置く理由＝通信前でもオフラインでも、開いた瞬間に出したいから
            （api応答で描くと、圏外の朝に消える）。だから app.js には1行も足していない。 -->
-    <div class="hmis">
+    <!-- 🕰s98（PC b245 と同じ）＝最初の言葉は Mission だけ（明朝）。押すと「何のために」＝残りの3行がその場で開く。文言は本人の原文のまま -->
+    <button type="button" class="hmM" id="hmM4" aria-expanded="false" aria-controls="nz4"><i>Mission</i>受診と治療を切り分けることの重要性を世の中に伝える</button>
+    <div class="nz4 hidden" id="nz4">
+      <p>何のために、頑張るのか？</p>
       <div class="hmr"><i>私は</i>機会を創る人 である</div>
-      <div class="hmr"><i>Mission</i>受診と治療を切り分けることの重要性を世の中に伝える</div>
       <div class="hmr"><i>Vision</i>身近にいる大切な人たちと最大限の価値を与え合っている</div>
       <div class="hmr"><i>Value</i>事実と解釈を分け、正しさより情熱に振り切る</div>
     </div>
+    <div class="hmIn" id="hmIn4" role="group" aria-label="よく使う仕事の入口">
+      <button type="button" data-in="moushi">申し送り</button><button type="button" data-in="shokai">紹介の登録</button><button type="button" data-in="shukkin">出勤報告</button><button type="button" data-in="nippo">日報</button><button type="button" data-in="keihi">経費</button>
+    </div>
+    <div class="dl4" id="dl4"></div>
 
     <div class="card card-flat" id="schedCard">
       <div class="sched-head" id="schedHead" role="button" tabindex="0" aria-controls="schedList">
@@ -89,6 +95,7 @@
         <span class="sched-next" id="tkCnt"></span>
         <span class="sched-chev" id="tkChev" aria-hidden="true">⌄</span>
       </div>
+      <div id="tkAu"></div>
       <div id="tkPreview" class="hidden"></div>
       <div id="tkBody">
         <div class="tk-add">
