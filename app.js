@@ -1,4 +1,5 @@
-/* s97（2026-12-16）検索の記入例を一般の言葉にした（公開ページに実在の店名・お名前を書かない・番人 v262）。その前＝
+/* s99（2026-12-30）使っていない入口をしまう（OKU4 の1か所）。その前＝s98。その前＝
+   s97（2026-12-16）検索の記入例を一般の言葉にした（公開ページに実在の店名・お名前を書かない・番人 v262）。その前＝
    s96（2026-12-16）申し送りの机：承認済みの方の本文はたたむ（承認待ちの方が先に見える）。その前＝
    s95（2026-12-16）b228〜b231 の同格化＋ギャバン24の束（右下は業務報告1つ・申し送りの机・タスクの base・予定と月の先取り・動く順・知らせの箱と44px）＋敵対監査の直し（下書きの指紋 dh・nd／gone・自動で開いた紙・⚠ の注記と根拠の確かめ・10件の切れ・送った本文・予定と月の読み直し・圏外の通知・メニューと知らせの箱）。版は sw.js の CACHE（cp-shell-v95）から読む */
 /* b157 R7_pwa Codex gpt-6-astra */
@@ -28,6 +29,15 @@ const $ = (id) => document.getElementById(id);
 const gasUrl = () => localStorage.getItem(LS.URL) || CONFIG.GAS_URL;
 /* b157/s56 R4_pwa ③ 直近に🔎で開いた提携先＝FABの会話取り込みに渡す文脈。表示に使わない・保存しない（localStorage に書かない） */
 const CTX = { kanri: '', name: '' };
+
+/* 🙈s99（2026-12-30 松原さん「現時点の使い方で不要な機能やボタンを非表示にする」）しまう入口＝ここの1か所。
+ *   戻し方＝その1行を消して、sw.js の版を1つ上げて配る。消していない＝その他→設定の「しまった機能を開く」から今までどおり使える */
+const OKU4 = {
+  report: 1,   // 下のタブ「予定」（最後に開いた日 11/30・12月は0回）
+  zangyo: 1,   // 業務報告の「残業報告」（10/20〜12/30 で送信0件）
+  books: 1,    // その他の「読書」（同じ72日で記録0件・PC は 12/28 に奥へ）
+  intel: 1     // その他の「学びのアーカイブ」（PC は 12/28 に奥へ）
+};
 
 /* 画面に出す版数＝配信されているsw.jsのCACHE名から読む（手書きだと更新し忘れてずれる） */
 let APP_VER = '';
@@ -413,7 +423,7 @@ document.querySelectorAll('.tab').forEach(btn => {
     if (btn.dataset.view === 'home') loadHomeMonth();
     if (btn.dataset.view === 'pipe') plKindShow();   // 🔎入場時に選択中の一覧を読み込む
     /* 🗑s82（b192）文体ラボのタブを撤去＝入場の処理（空なら既定・手本を温める）は styleOpen4（右下の ✍️）へ移した */   // 🆕s71：入場＝手本を温める（読むだけ・Gemini は呼ばない）／✍️s73：空なら既定（LINE）へ
-    if (btn.dataset.view === 'more') loadBooks();    // 📖s47：入場＝読書を読み込む（主役を「更新」待ちにしない）
+    if (btn.dataset.view === 'more' && !($('okBooks') && $('okBooks').classList.contains('hidden'))) loadBooks();    // 📖s47：入場＝読書を読み込む（主役を「更新」待ちにしない）
   });
 });
 
@@ -4525,6 +4535,30 @@ document.addEventListener('keydown', ev => {
   if (ev.key !== 'Escape') return;
   const s = $('chatSheet'); if (s && !s.classList.contains('hidden')) sheetClose();
 });
+
+/* 🙈s99 しまった入口を隠し、開く道を設定の中に並べる */
+const OKUN4 = { report: '🗓 予定（予定の登録・空き時間を探す）', zangyo: '⏱ 残業報告', books: '📖 読書', intel: '📚 学びのアーカイブ' };
+const okuEl4 = k => k === 'report' ? document.querySelector('.tab[data-view="report"]') : k === 'zangyo' ? document.querySelector('#fabMenu [data-fab="zangyo"]') : $(k === 'books' ? 'okBooks' : 'okIntel');
+function okuGo4(k) {
+  const n = okuEl4(k); if (!n) return;
+  if (k === 'zangyo') { zangyoOpen4(); return; }
+  n.classList.remove('hidden');   // 開いた物は、アプリを開き直すまで出しておく
+  if (k === 'report') { n.click(); window.scrollTo(0, 0); return; }
+  if (k === 'books') loadBooks(); else loadIntel();
+  n.scrollIntoView({ block: 'start' });
+}
+function okuInit4() {
+  const box = $('okList'), wrap = $('okWrap'); let c = 0;
+  if (!box || !wrap) return;   // 開く道の置き場が無い画面（古い控えとの混在）では、1つも隠さない
+  Object.keys(OKUN4).forEach(k => {
+    const n = okuEl4(k); if (!OKU4[k] || !n) return;
+    n.classList.add('hidden'); c++;
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.textContent = OKUN4[k];
+    b.addEventListener('click', () => okuGo4(k)); box.appendChild(b);
+  });
+  wrap.classList.toggle('hidden', !c);
+}
+okuInit4();
 
 /* ==== 起動 ==== */
 if ('serviceWorker' in navigator) {

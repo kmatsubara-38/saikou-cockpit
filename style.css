@@ -549,3 +549,6 @@ main{padding-bottom:calc(88px + 56px)}
 .fab,.fab:active{transform:none;transition:none}
 .sched-chev,.accv,.plist .accv,.accsec.cls .accv{opacity:1;transform:none;transition:none}
 }
+
+/* 🙈s99 しまった機能（その他→設定） */
+.ok4{margin-top:12px}.ok4 summary{min-height:48px;display:flex;align-items:center;color:var(--accent);font-size:14px;cursor:pointer}.ok4 .btn{display:block;width:100%;margin-top:8px;text-align:left}
